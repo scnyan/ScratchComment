@@ -10,6 +10,7 @@ const eventFormat = new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
 });
 const startHour = Number(document.body.dataset.startHour);
+const eventHours = Number(document.body.dataset.eventHours);
 const number = value => format.format(value);
 const easing = "cubic-bezier(.18,.72,.21,1)";
 
@@ -68,16 +69,17 @@ function counter(value, direction = 1) {
 
 const hourLabel = hour => String((hour + startHour) % 24).padStart(2, "0") + ":00";
 const chart = $("hours");
+chart.style.setProperty("--event-hours", eventHours);
 const hourBars = [];
 const hourRows = [];
 
 function chooseHour(hour) {
-    if (hour < 0 || hour > 23) return;
+    if (hour < 0 || hour >= eventHours) return;
     selectedHour = hour;
     render();
 }
 
-for (let hour = 0; hour < 24; hour++) {
+for (let hour = 0; hour < eventHours; hour++) {
     const bar = document.createElement("button");
     bar.type = "button";
     bar.className = "hour-bar";
@@ -161,7 +163,7 @@ function chartFor(day, partial) {
     $("hour-summary").textContent = `合計 ${number(count)}件` + (hasDetail
         ? ` ・ 親コメント ${number(totals[hour])}件 ・ 返信 ${number(count - totals[hour])}件` : "");
     $("hour-prev").disabled = hour === 0;
-    $("hour-next").disabled = hour === 23;
+    $("hour-next").disabled = hour === eventHours - 1;
     const details = $("quarters");
     if (changedHour) animate(details,[{opacity:.5,transform:"translateY(4px)"},{opacity:1,transform:"none"}],
         {duration:240,easing});
@@ -434,7 +436,7 @@ function render() {
     const range = eventFormat.format(start) + " 〜 " + eventFormat.format(end) + " JST";
     $("window-range").textContent = range;
     $("rank-date").textContent = range;
-    $("shown-date").textContent = "日本時間 · 18:00始まり";
+    $("shown-date").textContent = "日本時間";
     counter(active.total, active.total >= Number(lastDigits.replaceAll(",","")) ? 1 : -1);
     $("roots").textContent = number(active.roots);
     $("replies").textContent = number(active.replies);

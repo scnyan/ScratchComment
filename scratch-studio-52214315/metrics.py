@@ -1,4 +1,4 @@
-"""Collect public Scratch comments in one fixed 24-hour event window."""
+"""Collect public Scratch comments in the Akumagattai event window."""
 
 import json
 import threading
@@ -66,12 +66,13 @@ def rank(counter, names, breakdown=None):
 
 
 def summarize(roots, replies, start, stop):
+    hours = (END - START) // timedelta(hours=1)
     authors = {entry.author_id: entry.username
                for entry in [*roots.values(), *replies.values()] if entry.author_id and entry.username}
     result = {"date": start.date().isoformat(), "total": 0, "roots": 0, "replies": 0, "unresolved": 0,
                          "send": Counter(), "receive": Counter(), "authored_roots": Counter(),
-                         "hours": [0] * 24,
-                         "quarters": [[0, 0] for _ in range(96)]}
+                         "hours": [0] * hours,
+                         "quarters": [[0, 0] for _ in range(hours * 4)]}
     for item in [*roots.values(), *replies.values()]:
         if not start <= item.when < stop:
             continue
@@ -133,7 +134,7 @@ class ScratchSource:
 
 STUDIO = 52214315
 START = datetime.fromisoformat("2026-12-05T18:00:00+09:00")
-END = START + timedelta(days=1)
+END = datetime.fromisoformat("2026-12-06T03:00:00+09:00")
 SETTLE = timedelta(minutes=2)
 INTERVAL = 12
 MAX_PAGES = 600

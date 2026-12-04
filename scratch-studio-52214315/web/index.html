@@ -4,27 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f7f9fc">
-<title>24時間スタコメランキング</title>
+<title>お試し悪魔合体</title>
 <link rel="stylesheet" href="/style.css">
 <script defer src="/app.js"></script>
 </head>
-<body data-start-hour="18">
+<body data-start-hour="18" data-event-hours="9">
 <a class="skip" href="#main">集計へ移動</a>
 <header class="top">
   <div class="top-inner">
-    <a href="/" class="mark"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>24時間スタコメランキング</a>
+    <a href="/" class="mark"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>お試し悪魔合体</a>
     <nav class="section-nav" aria-label="ページ内メニュー">
       <a href="#rankings">ランキング</a><a href="#activity">時間帯別</a>
     </nav>
-    <a class="studio-link" href="https://scratch.mit.edu/studios/52214315/comments/" target="_blank" rel="noopener"><span>Scratch</span> <span aria-hidden="true">↗</span></a>
+    <a class="studio-link" href="https://scratch.mit.edu/studios/52214315/comments/" target="_blank" rel="noopener"><span>特設スタジオ</span> <span aria-hidden="true">↗</span></a>
   </div>
 </header>
 <main class="shell" id="main">
   <section class="hero" aria-labelledby="title">
     <div class="hero-copy">
       <div class="hero-meta"><span class="status" id="status"><i></i><span>接続中</span></span><time id="clock" aria-label="日本時間"></time></div>
-      <h1 id="title">24時間のコメント数</h1>
-      <p id="window-range">12/5 18:00 〜 12/6 18:00 JST</p>
+      <h1 id="title">お試し悪魔合体</h1>
+      <p id="window-range">12/5 18:00 〜 12/6 03:00 JST</p>
+      <p class="counter-label">企画中のコメント合計</p>
       <div class="counter-line"><div id="counter" class="counter" role="img" aria-label="集計中"><span>—</span></div><span class="unit" aria-hidden="true">件</span></div>
     </div>
     <div class="split" aria-label="コメント数の内訳">
@@ -32,6 +33,10 @@
       <div class="stat stat-replies"><span><i></i>返信</span><div><strong id="replies">—</strong><small>件</small></div></div>
     </div>
   </section>
+  <aside class="event-info" aria-label="企画について">
+    <p>「過疎」と「るる」の参加者が、開催中だけ特設スタジオに集まる企画です。終了後はそれぞれのスタジオに戻ります。</p>
+    <a href="https://scratch.mit.edu/projects/1446986696/" target="_blank" rel="noopener">企画概要とルール ↗</a>
+  </aside>
   <section class="rankings" id="rankings" aria-labelledby="rank-title">
     <header class="section-head"><h2 id="rank-title">ユーザーランキング</h2><span id="rank-date"></span></header>
     <div class="ranks">
@@ -53,7 +58,7 @@
         <div class="legend"><span>親コメント</span><span>返信</span></div>
       </div>
       <div id="hours" class="hours" aria-label="1時間ごとの投稿数"></div>
-      <div class="chart-labels" aria-hidden="true"><span>18:00</span><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span></div>
+      <div class="chart-labels" aria-hidden="true"><span>18:00</span><span>21:00</span><span>00:00</span><span>03:00</span></div>
       <div class="hour-detail">
         <div class="hour-head">
           <div><h3 id="hour-title">選んだ時間帯</h3><p id="hour-summary">グラフから時間帯を選べます。</p></div>
@@ -61,7 +66,7 @@
         </div>
         <div id="quarters" class="quarters"></div>
       </div>
-      <details class="hour-table"><summary>全24時間の件数を見る</summary>
+      <details class="hour-table"><summary>全時間帯の件数を見る</summary>
         <table><thead><tr><th scope="col">時間帯</th><th scope="col">合計</th><th scope="col">親コメント</th><th scope="col">返信</th></tr></thead><tbody id="hours-body"></tbody></table>
       </details>
     </div>
