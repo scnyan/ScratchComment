@@ -3,81 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f7f9fc">
-<title>お試し悪魔合体</title>
-<link rel="stylesheet" href="/style.css">
-<script defer src="/app.js"></script>
+<meta name="theme-color" content="#111625">
+<meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
+<title>悪魔合体｜過疎スタ × るる談所</title>
+<link rel="stylesheet" href="/style.css?v=campaign1">
+<script defer src="/app.js?v=campaign1"></script>
 </head>
-<body data-start-hour="18" data-event-hours="9">
-<a class="skip" href="#main">集計へ移動</a>
+<body>
+<a class="skip" href="#live">集計へ移動</a>
 <header class="top">
   <div class="top-inner">
-    <a href="/" class="mark"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>お試し悪魔合体</a>
+    <a href="/" class="mark"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span>悪魔合体</a>
     <nav class="section-nav" aria-label="ページ内メニュー">
-      <a href="#rankings">ランキング</a><a href="#activity">時間帯別</a>
+      <a href="#live">ライブ集計</a><a href="#studios">参加スタジオ</a>
     </nav>
-    <a class="studio-link" href="https://scratch.mit.edu/studios/52214315/comments/" target="_blank" rel="noopener"><span>特設スタジオ</span> <span aria-hidden="true">↗</span></a>
+    <a class="studio-link" href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">企画を見る ↗</a>
   </div>
 </header>
-<main class="shell" id="main">
-  <section class="hero" aria-labelledby="title">
-    <div class="hero-copy">
-      <div class="hero-meta"><span class="status" id="status"><i></i><span>接続中</span></span><time id="clock" aria-label="日本時間"></time></div>
-      <h1 id="title">お試し悪魔合体</h1>
-      <p id="window-range">12/5 18:00 〜 12/6 03:00 JST</p>
-      <p class="counter-label">企画中のコメント合計</p>
-      <div class="counter-line"><div id="counter" class="counter" role="img" aria-label="集計中"><span>—</span></div><span class="unit" aria-hidden="true">件</span></div>
+<main>
+  <section class="campaign-hero" aria-labelledby="campaign-title">
+    <div class="hero-art" aria-hidden="true"></div>
+    <div class="cast" id="cast" aria-hidden="true"></div>
+    <div class="campaign-copy">
+      <p class="collab"><span>過疎スタ</span><b>×</b><span>るる談所</span></p>
+      <h1 id="campaign-title">悪魔合体<span>.</span></h1>
+      <p class="campaign-lead">一夜限り、ふたつの雑談所がひとつに。</p>
+      <a class="primary-link" href="#live">ライブ集計を見る <span aria-hidden="true">↓</span></a>
     </div>
-    <div class="split" aria-label="コメント数の内訳">
-      <div class="stat stat-root"><span><i></i>親コメント</span><div><strong id="roots">—</strong><small>件</small></div></div>
-      <div class="stat stat-replies"><span><i></i>返信</span><div><strong id="replies">—</strong><small>件</small></div></div>
-    </div>
+    <div class="hero-caption"><span><i></i> 過疎スタ</span><span><i></i> るる談所</span></div>
   </section>
-  <aside class="event-info" aria-label="企画について">
-    <p>「過疎」と「るる」の参加者が、開催中だけ特設スタジオに集まる企画です。終了後はそれぞれのスタジオに戻ります。</p>
-    <a href="https://scratch.mit.edu/projects/1446986696/" target="_blank" rel="noopener">企画概要とルール ↗</a>
-  </aside>
-  <section class="rankings" id="rankings" aria-labelledby="rank-title">
-    <header class="section-head"><h2 id="rank-title">ユーザーランキング</h2><span id="rank-date"></span></header>
-    <div class="ranks">
-      <article class="rank-panel activity">
-        <div class="panel-head"><span class="symbol" aria-hidden="true">↗</span><div><h3>投稿した数</h3><p>親コメントと返信の送信数</p></div></div>
-        <div id="post-rank" class="rank-grid" tabindex="0" role="region" aria-label="投稿ランキング"></div>
-      </article>
-      <article class="rank-panel incoming">
-        <div class="panel-head"><span class="symbol" aria-hidden="true">↶</span><div><h3>返信をもらった数</h3><p>受け取った返信の件数</p></div></div>
-        <div id="reply-rank" class="rank-grid" tabindex="0" role="region" aria-label="返信獲得ランキング"></div>
-      </article>
-    </div>
-  </section>
-  <section class="activity-section" id="activity" aria-labelledby="activity-title">
-    <header class="section-head"><h2 id="activity-title">投稿が多い時間帯</h2><span id="shown-date"></span></header>
-    <div class="chart-card">
-      <div class="chart-head">
-        <p id="peak">時間帯を集計中</p>
-        <div class="legend"><span>親コメント</span><span>返信</span></div>
+
+  <div class="shell">
+    <section id="live" aria-labelledby="live-title">
+      <header class="dash-head"><div><p class="eyeline">ライブ集計</p><h2 id="live-title">交流会の記録</h2></div>
+        <nav class="segmented" aria-label="集計イベント">
+          <a id="trial-tab" href="/?event=trial#live" aria-current="page">お試し</a>
+          <a id="main-tab" href="/?event=main#live">年越し本番</a>
+        </nav>
+      </header>
+
+      <div class="event-line">
+        <div><p id="event-label">お試し交流会</p><p id="window-range">12/5 18:00 〜 12/6 03:00 JST</p></div>
+        <a id="event-link" href="https://scratch.mit.edu/studios/52214315/comments/" target="_blank" rel="noopener">特設スタジオ ↗</a>
       </div>
-      <div id="hours" class="hours" aria-label="1時間ごとの投稿数"></div>
-      <div class="chart-labels" aria-hidden="true"><span>18:00</span><span>21:00</span><span>00:00</span><span>03:00</span></div>
-      <div class="hour-detail">
-        <div class="hour-head">
-          <div><h3 id="hour-title">選んだ時間帯</h3><p id="hour-summary">グラフから時間帯を選べます。</p></div>
-          <div class="hour-nav"><button type="button" class="pill" id="hour-prev" aria-label="1時間前">←</button><button type="button" class="pill" id="hour-next" aria-label="1時間後">→</button></div>
+      <div class="pending" id="pending" hidden>
+        <h3>年越し本番の案内待ち</h3>
+        <p id="pending-message">開催時刻と特設スタジオは、主催者の発表後に更新します。</p>
+        <a href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">主催者の企画案内 ↗</a>
+      </div>
+      <div id="event-data">
+        <section class="hero" aria-labelledby="title">
+          <div class="hero-copy">
+            <div class="hero-meta"><span class="status" id="status"><i></i><span>接続中</span></span><time id="clock" aria-label="日本時間"></time></div>
+            <h3 id="title">コメント合計</h3>
+            <div class="counter-line"><div id="counter" class="counter" role="img" aria-label="集計中"><span>—</span></div><span class="unit" aria-hidden="true">件</span></div>
+          </div>
+          <div class="split" aria-label="コメント数の内訳">
+            <div class="stat stat-root"><span><i></i>親コメント</span><div><strong id="roots">—</strong><small>件</small></div></div>
+            <div class="stat stat-replies"><span><i></i>返信</span><div><strong id="replies">—</strong><small>件</small></div></div>
+          </div>
+        </section>
+        <section class="rankings" id="rankings" aria-labelledby="rank-title">
+          <header class="section-head"><h3 id="rank-title">ユーザーランキング</h3><span id="rank-date"></span></header>
+          <div class="ranks">
+            <article class="rank-panel activity">
+              <div class="panel-head"><span class="symbol" aria-hidden="true">↗</span><div><h4>投稿した数</h4><p>親コメントと返信の送信数</p></div></div>
+              <div id="post-rank" class="rank-grid" tabindex="0" role="region" aria-label="投稿ランキング"></div>
+            </article>
+            <article class="rank-panel incoming">
+              <div class="panel-head"><span class="symbol" aria-hidden="true">↶</span><div><h4>返信をもらった数</h4><p>受け取った返信の件数</p></div></div>
+              <div id="reply-rank" class="rank-grid" tabindex="0" role="region" aria-label="返信獲得ランキング"></div>
+            </article>
+          </div>
+        </section>
+        <section class="activity-section" id="activity" aria-labelledby="activity-title">
+          <header class="section-head"><h3 id="activity-title">時間帯別の投稿</h3><span id="shown-date"></span></header>
+          <div class="chart-card">
+            <div class="chart-head"><p id="peak">時間帯を集計中</p><div class="legend"><span>親コメント</span><span>返信</span></div></div>
+            <div id="hours" class="hours" aria-label="1時間ごとの投稿数"></div>
+            <div class="chart-labels" id="chart-labels" aria-hidden="true"></div>
+            <div class="hour-detail">
+              <div class="hour-head">
+                <div><h4 id="hour-title">選んだ時間帯</h4><p id="hour-summary">グラフから時間帯を選べます。</p></div>
+                <div class="hour-nav"><button type="button" class="pill" id="hour-prev" aria-label="1時間前">←</button><button type="button" class="pill" id="hour-next" aria-label="1時間後">→</button></div>
+              </div>
+              <div id="quarters" class="quarters"></div>
+            </div>
+            <details class="hour-table"><summary>全時間帯の件数を見る</summary>
+              <table><thead><tr><th scope="col">時間帯</th><th scope="col">合計</th><th scope="col">親コメント</th><th scope="col">返信</th></tr></thead><tbody id="hours-body"></tbody></table>
+            </details>
+          </div>
+        </section>
+        <div class="dashboard-meta">
+          <p id="coverage"></p>
+          <div class="footer-controls"><p id="last-update"></p><label class="effects-control"><input type="checkbox" id="comment-effects"> 新着コメントの演出</label></div>
         </div>
-        <div id="quarters" class="quarters"></div>
       </div>
-      <details class="hour-table"><summary>全時間帯の件数を見る</summary>
-        <table><thead><tr><th scope="col">時間帯</th><th scope="col">合計</th><th scope="col">親コメント</th><th scope="col">返信</th></tr></thead><tbody id="hours-body"></tbody></table>
-      </details>
-    </div>
-  </section>
-  <footer>
-    <p id="coverage"></p>
-    <div class="footer-controls">
-      <p id="last-update"></p>
-      <label class="effects-control"><input type="checkbox" id="comment-effects"> 新着コメントの演出</label>
-    </div>
-  </footer>
+    </section>
+
+    <section class="studios" id="studios" aria-labelledby="studios-title">
+      <header class="dash-head"><div><p class="eyeline">参加スタジオ</p><h2 id="studios-title">ふたつの雑談所</h2></div></header>
+      <div class="studio-grid">
+        <a class="studio-card" href="https://scratch.mit.edu/studios/51980154/" target="_blank" rel="noopener">
+          <img src="/media/kaso-studio.webp" alt="" width="350" height="200" loading="lazy">
+          <div><span>第九の過疎スタ</span><b aria-hidden="true">↗</b></div>
+        </a>
+        <a class="studio-card" href="https://scratch.mit.edu/studios/51471940/" target="_blank" rel="noopener">
+          <img src="/media/ruru-studio.webp" alt="" width="350" height="200" loading="lazy">
+          <div><span>るる談所</span><b aria-hidden="true">↗</b></div>
+        </a>
+      </div>
+      <a class="source-card" href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">
+        <img src="/media/campaign.webp" alt="" width="480" height="360" loading="lazy">
+        <span><strong>悪魔合体キャンペーンの企画案内</strong><small>Scratch · fumeiyo</small></span><b aria-hidden="true">↗</b>
+      </a>
+    </section>
+    <footer class="site-footer"><p>スタジオ画像・プロフィール画像はScratchの公開画像を使用。過疎スタのサムネイルは Nisiki_108 作。</p></footer>
+  </div>
 </main>
 <div id="comment-balloons" class="comment-balloons" aria-hidden="true" inert></div>
 </body>

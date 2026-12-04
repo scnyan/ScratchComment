@@ -6,13 +6,13 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from heapq import nlargest
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-TOKYO = timezone(timedelta(hours=9), "JST")
+from event_data import TOKYO
 PAGE = 40
 RECENT_LIMIT = 12
 RECENT_WINDOW = timedelta(hours=1)
@@ -65,8 +65,9 @@ def rank(counter, names, breakdown=None):
     return rows
 
 
-def summarize(roots, replies, start, stop):
-    hours = (END - START) // timedelta(hours=1)
+def summarize(roots, replies, event, stop):
+    start = event.start
+    hours = (event.end - start) // timedelta(hours=1)
     authors = {entry.author_id: entry.username
                for entry in [*roots.values(), *replies.values()] if entry.author_id and entry.username}
     result = {"date": start.date().isoformat(), "total": 0, "roots": 0, "replies": 0, "unresolved": 0,
@@ -132,9 +133,6 @@ class ScratchSource:
             raise
 
 
-STUDIO = 52214315
-START = datetime.fromisoformat("2026-12-05T18:00:00+09:00")
-END = datetime.fromisoformat("2026-12-06T03:00:00+09:00")
 SETTLE = timedelta(minutes=2)
 INTERVAL = 12
 MAX_PAGES = 600
@@ -143,28 +141,45 @@ REPLY_REFRESH_SECONDS = 180
 
 
 class Feed:
-    def __init__(self, path, source=None):
-        self.source = source or ScratchSource(STUDIO, START)
-        self.path = Path(path)
+    def __init__(self, event, store, legacy_path=None, source=None):
+        self.event = event
+        self.store = store
+        self.source = source or ScratchSource(event.studio, event.start)
+        self.legacy_path = legacy_path
+        self.last_saved = 0
         self.changed = threading.Condition()
         self.threads = {}
         self.pool = ThreadPoolExecutor(max_workers=5, thread_name_prefix="scratch-replies")
         self.packet = {
-            "studio": STUDIO, "start": START.isoformat(), "end": END.isoformat(),
+            "studio": event.studio, "start": event.start.isoformat(), "end": event.end.isoformat(),
+            "event": event.key, "tentative": event.tentative,
             "revision": 0, "updated": None, "ready": False, "error": None,
-            "finished": False, "today": summarize({}, {}, START, END),
+            "finished": False, "today": summarize({}, {}, event, event.end),
             "recent_comments": [], "comments_ready": False,
         }
+    def start(self):
+        if self.event.studio:
+            threading.Thread(target=self._run, daemon=True, name=f"scratch-{self.event.key}").start()
+
+    def _restore(self):
         try:
-            saved = json.loads(self.path.read_text())
-            if (saved.get("studio") == STUDIO and saved.get("start") == START.isoformat()
-                    and saved.get("end") == END.isoformat() and saved.get("finished")):
-                self.packet = saved
-        except (OSError, ValueError, AttributeError):
+            raw = self.store.load_result(self._key())
+            if not raw and self.legacy_path:
+                raw = Path(self.legacy_path).read_text()
+            saved = json.loads(raw) if raw else {}
+            if all(saved.get(k) == self.packet[k] for k in ("studio", "start", "end")):
+                self._publish(**{key: saved[key] for key in ("today", "finished", "updated", "ready")})
+        except (OSError, ValueError, KeyError, TypeError):
             pass
 
-    def start(self):
-        threading.Thread(target=self._run, daemon=True, name="scratch-window").start()
+    def _key(self):
+        return f"{self.event.key}:{self.event.studio}:{self.event.start.isoformat()}:{self.event.end.isoformat()}"
+
+    def _save(self):
+        checkpoint = {**self.packet, "recent_comments": [], "comments_ready": False, "error": None}
+        durable = self.store.save_result(self._key(), json.dumps(checkpoint, ensure_ascii=False))
+        self.last_saved = time.monotonic()
+        return durable
 
     def snapshot(self):
         with self.changed:
@@ -177,10 +192,10 @@ class Feed:
 
     def _roots(self):
         roots = {}
-        horizon = START - ROOT_LOOKBACK
+        horizon = self.event.start - ROOT_LOOKBACK
         for page in range(MAX_PAGES):
             rows, count = self.source.page(page * PAGE)
-            roots.update((row.id, row) for row in rows if horizon <= row.when < END)
+            roots.update((row.id, row) for row in rows if horizon <= row.when < self.event.end)
             if count < PAGE or (rows and rows[-1].when < horizon):
                 return roots
         raise ValueError("Root page limit reached")
@@ -189,7 +204,7 @@ class Feed:
         replies = {}
         for page in range(MAX_PAGES):
             rows, count = self.source.page(page * PAGE, root.id)
-            replies.update((row.id, row) for row in rows if START <= row.when < END)
+            replies.update((row.id, row) for row in rows if self.event.start <= row.when < self.event.end)
             if count < PAGE:
                 return replies
         raise ValueError("Reply page limit reached")
@@ -219,37 +234,30 @@ class Feed:
         self.threads = cache
         for _, _, rows in cache.values():
             replies.update(rows)
-        cutoff = max(START, now - RECENT_WINDOW)
+        cutoff = max(self.event.start, now - RECENT_WINDOW)
         recent = nlargest(RECENT_LIMIT, (row for row in (*roots.values(), *replies.values())
-                          if row.body and cutoff <= row.when < min(now, END)),
+                          if row.body and cutoff <= row.when < min(now, self.event.end)),
                           key=lambda row: (row.when, row.id))
-        self._publish(today=summarize(roots, replies, START, min(now, END)),
+        self._publish(today=summarize(roots, replies, self.event, min(now, self.event.end)),
                       recent_comments=[] if finish else [row.recent_comment() for row in recent],
                       updated=datetime.now(TOKYO).isoformat(), error=None, ready=True,
                       comments_ready=not finish, finished=finish)
 
     def _run(self):
-        if self.packet["finished"]:
-            return
+        self._restore()
         while True:
             now = datetime.now(TOKYO)
-            if now < START:
-                time.sleep(min(INTERVAL, (START - now).total_seconds()))
+            if now < self.event.start:
+                time.sleep(min(INTERVAL, (self.event.start - now).total_seconds()))
                 continue
-            final = now >= END + SETTLE
             try:
-                self._collect(now, final)
+                if not self.packet["finished"]:
+                    self._collect(now, now >= self.event.end + SETTLE)
+                if self.packet["finished"] or time.monotonic() - self.last_saved >= 60:
+                    durable = self._save()
+                    if self.packet["finished"] and durable:
+                        return
             except (OSError, ValueError, KeyError, TypeError) as error:
                 print(f"Scratch refresh: {type(error).__name__}", flush=True)
                 self._publish(error="Scratchから再取得中")
-            else:
-                if final:
-                    try:
-                        self.path.parent.mkdir(parents=True, exist_ok=True)
-                        temp = self.path.with_suffix(".tmp")
-                        temp.write_text(json.dumps(self.packet, ensure_ascii=False))
-                        temp.replace(self.path)
-                    except OSError as error:
-                        print(f"Final snapshot: {type(error).__name__}", flush=True)
-                    return
-            time.sleep(INTERVAL)
+            time.sleep(60 if self.packet["finished"] else INTERVAL)

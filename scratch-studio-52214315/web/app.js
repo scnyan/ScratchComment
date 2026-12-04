@@ -9,8 +9,10 @@ const clockFormat = new Intl.DateTimeFormat("ja-JP", {
 const eventFormat = new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
 });
-const startHour = Number(document.body.dataset.startHour);
-const eventHours = Number(document.body.dataset.eventHours);
+const eventKey = new URLSearchParams(location.search).get("event") === "main" ? "main" : "trial";
+const query = "?event=" + eventKey;
+let startMinutes = 18 * 60;
+let eventHours = 0;
 const number = value => format.format(value);
 const easing = "cubic-bezier(.18,.72,.21,1)";
 
@@ -67,9 +69,12 @@ function counter(value, direction = 1) {
     lastDigits = next;
 }
 
-const hourLabel = hour => String((hour + startHour) % 24).padStart(2, "0") + ":00";
+const timeLabel = minutes => {
+    const local = (minutes + startMinutes) % 1440;
+    return String(Math.floor(local / 60)).padStart(2, "0") + ":" + String(local % 60).padStart(2, "0");
+};
+const hourLabel = hour => timeLabel(hour * 60);
 const chart = $("hours");
-chart.style.setProperty("--event-hours", eventHours);
 const hourBars = [];
 const hourRows = [];
 
@@ -79,47 +84,66 @@ function chooseHour(hour) {
     render();
 }
 
-for (let hour = 0; hour < eventHours; hour++) {
-    const bar = document.createElement("button");
-    bar.type = "button";
-    bar.className = "hour-bar";
-    const segments = [document.createElement("i"), document.createElement("i")];
-    for (const segment of segments) segment.setAttribute("aria-hidden", "true");
-    bar.append(...segments);
-    bar.addEventListener("click", () => chooseHour(hour));
-    bar.addEventListener("keydown", event => {
-        const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-        if (offset && hourBars[hour + offset]) {
-            event.preventDefault();
-            hourBars[hour + offset].bar.focus();
-            chooseHour(hour + offset);
-        }
-    });
-    chart.append(bar);
-    hourBars.push({bar, segments});
+function buildChart(hours, start) {
+    if (eventHours === hours && startMinutes === start) return;
+    eventHours = hours;
+    startMinutes = start;
+    chart.style.setProperty("--event-hours", eventHours);
+    chart.replaceChildren();
+    $("hours-body").replaceChildren();
+    $("chart-labels").replaceChildren();
+    hourBars.length = 0;
+    hourRows.length = 0;
+    for (let tick = 0; tick <= eventHours; tick += Math.max(1, Math.ceil(eventHours / 4))) {
+        const label = document.createElement("span");
+        label.textContent = hourLabel(tick);
+        $("chart-labels").append(label);
+    }
+    if ($("chart-labels").lastElementChild?.textContent !== hourLabel(eventHours)) {
+        const label = document.createElement("span");
+        label.textContent = hourLabel(eventHours);
+        $("chart-labels").append(label);
+    }
+    for (let hour = 0; hour < eventHours; hour++) {
+        const bar = document.createElement("button");
+        bar.type = "button";
+        bar.className = "hour-bar";
+        const segments = [document.createElement("i"), document.createElement("i")];
+        for (const segment of segments) segment.setAttribute("aria-hidden", "true");
+        bar.append(...segments);
+        bar.addEventListener("click", () => chooseHour(hour));
+        bar.addEventListener("keydown", event => {
+            const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+            if (offset && hourBars[hour + offset]) {
+                event.preventDefault();
+                hourBars[hour + offset].bar.focus();
+                chooseHour(hour + offset);
+            }
+        });
+        chart.append(bar);
+        hourBars.push({bar, segments});
 
-    const row = document.createElement("tr");
-    const heading = document.createElement("th");
-    heading.scope = "row";
-    const label = document.createElement("button");
-    label.type = "button";
-    label.textContent = hourLabel(hour);
-    label.addEventListener("click", () => {
-        chooseHour(hour);
-        hourBars[hour].bar.focus();
-    });
-    heading.append(label);
-    const cells = Array.from({length: 3}, () => document.createElement("td"));
-    row.append(heading, ...cells);
-    $("hours-body").append(row);
-    hourRows.push(cells);
+        const row = document.createElement("tr");
+        const heading = document.createElement("th");
+        heading.scope = "row";
+        const label = document.createElement("button");
+        label.type = "button";
+        label.textContent = hourLabel(hour);
+        label.addEventListener("click", () => {
+            chooseHour(hour);
+            hourBars[hour].bar.focus();
+        });
+        heading.append(label);
+        const cells = Array.from({length: 3}, () => document.createElement("td"));
+        row.append(heading, ...cells);
+        $("hours-body").append(row);
+        hourRows.push(cells);
+    }
 }
 
 function rangeLabel(hour, minute = 0, duration = 60) {
-    const time = minutes => hourLabel(Math.floor(minutes / 60)).slice(0, 3) +
-        String(minutes % 60).padStart(2, "0");
     const start = hour * 60 + minute;
-    return time(start) + "–" + time(start + duration);
+    return timeLabel(start) + "–" + timeLabel(start + duration);
 }
 
 function chartFor(day, partial) {
@@ -204,7 +228,9 @@ function avatarFor(id, name) {
         image.loading = "lazy";
         image.decoding = "async";
         image.addEventListener("error", () => image.remove(), {once: true});
-        image.src = `https://uploads.scratch.mit.edu/get_image/user/${id}_60x60.png`;
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.src = `/media/avatar/${id}`;
         avatar.append(image);
     }
     return avatar;
@@ -416,6 +442,16 @@ function paintRanking(parent, entries, partial, separateDay) {
 function render() {
     if (!current) return;
     const active = current.today;
+    const range = eventFormat.format(Date.parse(current.start)) + " 〜 "
+        + eventFormat.format(Date.parse(current.end)) + " JST";
+    $("window-range").textContent = (current.tentative ? "予定 · " : "") + range;
+    $("event-data").hidden = !current.studio;
+    $("pending").hidden = Boolean(current.studio);
+    const eventLink = $("event-link");
+    eventLink.hidden = !current.studio;
+    if (!current.studio) return;
+    eventLink.href = "https://scratch.mit.edu/studios/" + current.studio + "/comments/";
+    buildChart(active.hours.length, Number(current.start.slice(11,13)) * 60 + Number(current.start.slice(14,16)));
     const now = Date.now();
     const start = Date.parse(current.start);
     const end = Date.parse(current.end);
@@ -433,8 +469,6 @@ function render() {
     state.dataset.mode = label === "ライブ集計中" || current.finished ? "live" : "loading";
     state.lastElementChild.textContent = label;
 
-    const range = eventFormat.format(start) + " 〜 " + eventFormat.format(end) + " JST";
-    $("window-range").textContent = range;
     $("rank-date").textContent = range;
     $("shown-date").textContent = "日本時間";
     counter(active.total, active.total >= Number(lastDigits.replaceAll(",","")) ? 1 : -1);
@@ -456,14 +490,14 @@ function receive(value) {
     current = value;
     lastPacket = Date.now();
     render();
-    if (current.finished) stream.close();
+    if (current.finished || !current.studio) stream?.close();
 }
 
 async function refresh() {
     if (fetching) return;
     fetching = true;
     try {
-        const response = await fetch("/api/live",{cache:"no-store",signal:AbortSignal.timeout(22000)});
+        const response = await fetch("/api/live" + query,{cache:"no-store",signal:AbortSignal.timeout(22000)});
         if (response.ok) receive(await response.json());
     } catch {
         if (!current) {
@@ -478,7 +512,7 @@ async function refresh() {
 const displayedHour = () => hourBars.findIndex(({bar}) => bar.getAttribute("aria-pressed") === "true");
 $("hour-prev").addEventListener("click", () => chooseHour(displayedHour() - 1));
 $("hour-next").addEventListener("click", () => chooseHour(displayedHour() + 1));
-const stream = new EventSource("/api/stream");
+const stream = new EventSource("/api/stream" + query);
 stream.addEventListener("metrics", event => {
     try { receive(JSON.parse(event.data)); } catch { refresh(); }
 });
@@ -486,8 +520,38 @@ stream.onerror = () => refresh();
 setInterval(() => {
     const now = new Date();
     $("clock").textContent = clockFormat.format(now) + " JST";
-    if (!current?.finished && Date.now() - lastPacket > 12000) refresh();
-    if (current && now - Date.parse(current.start) >= 0 && now - Date.parse(current.start) < 1500) render();
+    if ((!current || (current.studio && !current.finished)) && Date.now() - lastPacket > 12000) refresh();
+    if (current?.studio && [current.start, current.end].some(value => {
+        const elapsed = now - Date.parse(value);
+        return elapsed >= 0 && elapsed < 1500;
+    })) render();
 },1000);
 $("clock").textContent = clockFormat.format(new Date()) + " JST";
 refresh();
+
+
+if (eventKey === "main") {
+    $("trial-tab").removeAttribute("aria-current");
+    $("main-tab").setAttribute("aria-current", "page");
+    $("event-label").textContent = "年越し本番";
+    $("window-range").textContent = "予定 · 12/31 18:00 〜 1/1 03:00 JST";
+    $("event-link").hidden = true;
+    $("event-data").hidden = true;
+    $("pending").hidden = false;
+}
+
+const cast = $("cast");
+for (const group of ["kaso", "ruru"]) {
+    const constellation = document.createElement("div");
+    constellation.className = "constellation " + group;
+    for (let i = 0; i < 12; i++) {
+        const tile = document.createElement("i");
+        tile.className = "cast-avatar";
+        tile.style.setProperty("--tile-x", (i % 6) * 20 + "%");
+        tile.style.setProperty("--tile-y", Math.floor(i / 6) * 100 + "%");
+        tile.style.setProperty("--delay", (i % 6) * 70 + (group === "ruru" ? 100 : 0) + "ms");
+        tile.style.setProperty("--i", i);
+        constellation.append(tile);
+    }
+    cast.append(constellation);
+}
