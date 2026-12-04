@@ -14,10 +14,13 @@ from storage import Store, avatar_id, etag
 WEB = Path(__file__).with_name("web")
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/opening.js": ("opening.js", "text/javascript; charset=utf-8"),
+    "/media/cast-counts.json": ("media/cast-counts.json", "application/json; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     **{f"/media/{name}.webp": (f"media/{name}.webp", "image/webp") for name in (
-        "hero", "kaso-members", "ruru-members", "kaso-studio", "ruru-studio", "campaign"
+        "kaso-studio", "ruru-studio", "campaign",
+        *(f"{group}-cast-{index}" for group in ("kaso", "ruru") for index in range(4))
     )},
 }
 

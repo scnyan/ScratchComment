@@ -439,30 +439,58 @@ function paintRanking(parent, entries, partial, separateDay) {
     });
 }
 
+const initialStart = eventKey === "main" ? "2026-12-31T18:00:00+09:00" : "2026-12-05T18:00:00+09:00";
+const timer = Object.fromEntries(Array.from(document.querySelectorAll("[data-timer]"), node => [node.dataset.timer, node]));
+let previousUpcoming;
+
+function updateCountdown(now = Date.now()) {
+    const start = Date.parse(current?.start ?? initialStart);
+    const total = Math.max(0, Math.ceil((start - now) / 1000));
+    const upcoming = total > 0;
+    $("countdown").hidden = !upcoming;
+    if (upcoming) {
+        const days = Math.floor(total / 86400);
+        $("countdown-days").hidden = days === 0;
+        $("countdown-label").textContent = eventKey === "main"
+            ? (current?.tentative === false ? "年越し本番の開始まで" : "年越し本番の開始まで（予定）")
+            : "お試し交流会の開始まで";
+        const values = [days, Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
+        for (const [index, key] of ["days","hours","minutes","seconds"].entries()) {
+            const label = String(values[index]).padStart(2, "0");
+            if (timer[key].textContent !== label) timer[key].textContent = label;
+        }
+    }
+    const crossedStart = previousUpcoming === true && !upcoming;
+    previousUpcoming = upcoming;
+    return crossedStart;
+}
+
 function render() {
     if (!current) return;
     const active = current.today;
     const range = eventFormat.format(Date.parse(current.start)) + " 〜 "
         + eventFormat.format(Date.parse(current.end)) + " JST";
     $("window-range").textContent = (current.tentative ? "予定 · " : "") + range;
-    $("event-data").hidden = !current.studio;
+    const now = Date.now();
+    const start = Date.parse(current.start);
+    const upcoming = now < start;
+    updateCountdown(now);
+    $("event-data").hidden = !current.studio || upcoming;
+    $("prelive").hidden = !current.studio || !upcoming;
+    $("hero-action").firstChild.nodeValue = upcoming || !current.studio ? "開催情報を見る " : "集計を見る ";
     $("pending").hidden = Boolean(current.studio);
     const eventLink = $("event-link");
     eventLink.hidden = !current.studio;
-    if (!current.studio) return;
-    eventLink.href = "https://scratch.mit.edu/studios/" + current.studio + "/comments/";
+    if (current.studio) eventLink.href = "https://scratch.mit.edu/studios/" + current.studio + "/comments/";
+    if (!current.studio || upcoming) return;
     buildChart(active.hours.length, Number(current.start.slice(11,13)) * 60 + Number(current.start.slice(14,16)));
-    const now = Date.now();
-    const start = Date.parse(current.start);
     const end = Date.parse(current.end);
-    const upcoming = now < start;
     const partial = !upcoming && !current.ready;
     const newWindow = shown !== current.start;
     const state = $("status");
     const stale = current.updated && now - Date.parse(current.updated) > 45000;
     let label = "ライブ集計中";
     if (current.finished) label = "計測終了";
-    else if (upcoming) label = "開始前";
     else if (current.error) label = "Scratchから再取得中";
     else if (now >= end) label = "最終集計中";
     else if (partial || stale) label = "集計を更新中";
@@ -521,10 +549,10 @@ setInterval(() => {
     const now = new Date();
     $("clock").textContent = clockFormat.format(now) + " JST";
     if ((!current || (current.studio && !current.finished)) && Date.now() - lastPacket > 12000) refresh();
-    if (current?.studio && [current.start, current.end].some(value => {
-        const elapsed = now - Date.parse(value);
-        return elapsed >= 0 && elapsed < 1500;
-    })) render();
+    if (updateCountdown(now.getTime())) {
+        render();
+        refresh();
+    } else if (current?.studio && Math.abs(now - Date.parse(current.end)) < 1100) render();
 },1000);
 $("clock").textContent = clockFormat.format(new Date()) + " JST";
 refresh();
@@ -540,18 +568,5 @@ if (eventKey === "main") {
     $("pending").hidden = false;
 }
 
-const cast = $("cast");
-for (const group of ["kaso", "ruru"]) {
-    const constellation = document.createElement("div");
-    constellation.className = "constellation " + group;
-    for (let i = 0; i < 12; i++) {
-        const tile = document.createElement("i");
-        tile.className = "cast-avatar";
-        tile.style.setProperty("--tile-x", (i % 6) * 20 + "%");
-        tile.style.setProperty("--tile-y", Math.floor(i / 6) * 100 + "%");
-        tile.style.setProperty("--delay", (i % 6) * 70 + (group === "ruru" ? 100 : 0) + "ms");
-        tile.style.setProperty("--i", i);
-        constellation.append(tile);
-    }
-    cast.append(constellation);
-}
+
+updateCountdown();

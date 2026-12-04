@@ -3,11 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#111625">
+<meta name="theme-color" content="#f7f8fc">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
 <title>悪魔合体｜過疎スタ × るる談所</title>
-<link rel="stylesheet" href="/style.css?v=campaign1">
-<script defer src="/app.js?v=campaign1"></script>
+<link rel="stylesheet" href="/style.css?v=material2">
+<script>
+  try {
+    if (!sessionStorage.getItem("akuma-opening-v2") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.classList.add("opening-boot");
+      setTimeout(() => document.documentElement.classList.remove("opening-boot"), 1500);
+    }
+  } catch {}
+</script>
+<script defer src="/app.js?v=material2"></script>
+<script defer src="/opening.js?v=material2"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -17,23 +26,37 @@
     <nav class="section-nav" aria-label="ページ内メニュー">
       <a href="#live">ライブ集計</a><a href="#studios">参加スタジオ</a>
     </nav>
-    <a class="studio-link" href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">企画を見る ↗</a>
+    <div class="header-actions">
+      <button class="replay" id="replay-intro" type="button" title="オープニングを再生" aria-label="オープニングを再生"><span aria-hidden="true">▶</span></button>
+      <a class="studio-link" href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">企画案内 <span aria-hidden="true">↗</span></a>
+    </div>
   </div>
 </header>
 <main>
-  <section class="campaign-hero" aria-labelledby="campaign-title">
-    <div class="hero-art" aria-hidden="true"></div>
-    <div class="cast" id="cast" aria-hidden="true"></div>
-    <div class="campaign-copy">
-      <p class="collab"><span>過疎スタ</span><b>×</b><span>るる談所</span></p>
-      <h1 id="campaign-title">悪魔合体<span>.</span></h1>
-      <p class="campaign-lead">一夜限り、ふたつの雑談所がひとつに。</p>
-      <a class="primary-link" href="#live">ライブ集計を見る <span aria-hidden="true">↓</span></a>
-    </div>
-    <div class="hero-caption"><span><i></i> 過疎スタ</span><span><i></i> るる談所</span></div>
-  </section>
-
   <div class="shell">
+    <section class="campaign-hero" aria-labelledby="campaign-title">
+      <div class="campaign-copy">
+        <p class="collab">過疎スタ <span aria-hidden="true">×</span> るる談所</p>
+        <h1 id="campaign-title">悪魔合体</h1>
+        <p class="campaign-lead">一夜限り、ふたつの雑談所がひとつに。</p>
+        <div class="countdown" id="countdown" aria-labelledby="countdown-label">
+          <p id="countdown-label">お試し交流会の開始まで</p>
+          <div class="countdown-units" role="timer" aria-label="開始までの残り時間">
+            <div id="countdown-days" hidden><strong data-timer="days">00</strong><span>日</span></div>
+            <div><strong data-timer="hours">--</strong><span>時間</span></div>
+            <div><strong data-timer="minutes">--</strong><span>分</span></div>
+            <div><strong data-timer="seconds">--</strong><span>秒</span></div>
+          </div>
+        </div>
+        <a class="primary-link" id="hero-action" href="#live">開催情報を見る <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="duo-art" aria-label="過疎スタとるる談所のスタジオ画像">
+        <figure class="duo-card kaso"><img src="/media/kaso-studio.webp?v=2" alt="" fetchpriority="high"><figcaption>過疎スタ</figcaption></figure>
+        <figure class="duo-card ruru"><img src="/media/ruru-studio.webp?v=2" alt="" fetchpriority="high"><figcaption>るる談所</figcaption></figure>
+        <div class="duo-plus" aria-hidden="true">×</div>
+      </div>
+    </section>
+
     <section id="live" aria-labelledby="live-title">
       <header class="dash-head"><div><p class="eyeline">ライブ集計</p><h2 id="live-title">交流会の記録</h2></div>
         <nav class="segmented" aria-label="集計イベント">
@@ -51,7 +74,8 @@
         <p id="pending-message">開催時刻と特設スタジオは、主催者の発表後に更新します。</p>
         <a href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">主催者の企画案内 ↗</a>
       </div>
-      <div id="event-data">
+      <p class="prelive" id="prelive" hidden>集計は開始時刻に自動で始まります。</p>
+      <div id="event-data" hidden>
         <section class="hero" aria-labelledby="title">
           <div class="hero-copy">
             <div class="hero-meta"><span class="status" id="status"><i></i><span>接続中</span></span><time id="clock" aria-label="日本時間"></time></div>
@@ -105,11 +129,11 @@
       <header class="dash-head"><div><p class="eyeline">参加スタジオ</p><h2 id="studios-title">ふたつの雑談所</h2></div></header>
       <div class="studio-grid">
         <a class="studio-card" href="https://scratch.mit.edu/studios/51980154/" target="_blank" rel="noopener">
-          <img src="/media/kaso-studio.webp" alt="" width="350" height="200" loading="lazy">
+          <img src="/media/kaso-studio.webp?v=2" alt="" width="350" height="200" loading="lazy">
           <div><span>第九の過疎スタ</span><b aria-hidden="true">↗</b></div>
         </a>
         <a class="studio-card" href="https://scratch.mit.edu/studios/51471940/" target="_blank" rel="noopener">
-          <img src="/media/ruru-studio.webp" alt="" width="350" height="200" loading="lazy">
+          <img src="/media/ruru-studio.webp?v=2" alt="" width="350" height="200" loading="lazy">
           <div><span>るる談所</span><b aria-hidden="true">↗</b></div>
         </a>
       </div>
@@ -121,6 +145,16 @@
     <footer class="site-footer"><p>スタジオ画像・プロフィール画像はScratchの公開画像を使用。過疎スタのサムネイルは Nisiki_108 作。</p></footer>
   </div>
 </main>
+<dialog id="opening" class="opening" aria-label="悪魔合体のオープニング">
+  <div class="opening-stage" aria-hidden="true">
+    <div class="opening-panel opening-kaso"><span>過疎スタ</span></div>
+    <div class="opening-panel opening-ruru"><span>るる談所</span></div>
+    <div class="opening-flare"></div>
+    <canvas id="opening-canvas"></canvas>
+    <div class="opening-wordmark"><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
+  </div>
+  <button class="opening-skip" type="button" id="skip-intro" autofocus>スキップ <span aria-hidden="true">↗</span></button>
+</dialog>
 <div id="comment-balloons" class="comment-balloons" aria-hidden="true" inert></div>
 </body>
 </html>
