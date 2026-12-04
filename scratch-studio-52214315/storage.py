@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 from contextlib import closing
+from io import BytesIO
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -19,7 +20,37 @@ SCHEMA = (
     )""",
 )
 AVATAR_AGE = 14 * 86400
-IMAGE_LIMIT = 96 * 1024
+IMAGE_LIMIT = 384 * 1024
+MAX_AVATAR_EDGE = 72
+
+
+def avatar_image(data):
+    if not data or len(data) > IMAGE_LIMIT:
+        return None
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    elif data.startswith((b"GIF87a", b"GIF89a")):
+        mime = "image/gif"
+    elif data.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        mime = "image/webp"
+    else:
+        return None
+    try:
+        from PIL import Image
+    except ImportError:
+        return (mime, data) if len(data) <= 96 * 1024 else None
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if max(image.size) > 2048:
+                return None
+            image.thumbnail((MAX_AVATAR_EDGE, MAX_AVATAR_EDGE), Image.Resampling.LANCZOS)
+            result = BytesIO()
+            image.convert("RGBA").save(result, "WEBP", quality=78, method=3)
+            return "image/webp", result.getvalue()
+    except (OSError, Image.DecompressionBombError, ValueError):
+        return None
 
 
 class Store:
@@ -117,11 +148,10 @@ class Store:
             if not row or time.time() - row[0] >= AVATAR_AGE:
                 try:
                     url = f"https://cdn2.scratch.mit.edu/get_image/user/{ident}_60x60.png"
-                    with urlopen(Request(url, headers={"User-Agent": "Akumagattai/1.0"}), timeout=4) as response:
-                        mime = response.headers.get_content_type()
-                        data = response.read(IMAGE_LIMIT + 1)
-                    if mime in {"image/png", "image/gif", "image/jpeg", "image/webp"} and 0 < len(data) <= IMAGE_LIMIT:
-                        row = (int(time.time()), mime, data)
+                    with urlopen(Request(url, headers={"User-Agent": "Akumagattai/1.0"}), timeout=8) as response:
+                        image = avatar_image(response.read(IMAGE_LIMIT + 1))
+                    if image:
+                        row = (int(time.time()), *image)
                         self._cache_avatar(ident, row, remote=True)
                 except OSError:
                     pass
