@@ -465,7 +465,13 @@ function updateCountdown(now = Date.now()) {
         const values = [days, Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
         for (const [index, key] of ["days","hours","minutes","seconds"].entries()) {
             const label = String(values[index]).padStart(2, "0");
-            if (timer[key].textContent !== label) timer[key].textContent = label;
+            const digit = timer[key];
+            if (digit.textContent !== label) {
+                digit.textContent = label;
+                for (const prior of digit.getAnimations?.() ?? []) prior.cancel();
+                animate(digit, [{opacity:.45,transform:"translateY(4px)"},{opacity:1,transform:"none"}],
+                    {duration:230,easing});
+            }
         }
     }
     const crossedStart = previousUpcoming === true && !upcoming;
@@ -476,6 +482,52 @@ function updateCountdown(now = Date.now()) {
 function emptySummary(length) {
     return {date:"waiting",total:0,roots:0,replies:0,hours:Array(length).fill(0),
         quarters:Array.from({length:length*4},()=>[0,0]),unresolved:0,posts:[],received:[]};
+}
+
+const podiumPlaces = Array.from($("hero-podium").children);
+const podiumRows = podiumPlaces.map(place => ({
+    place,
+    avatar:place.querySelector(".podium-avatar"),
+    name:place.querySelector(".podium-name"),
+    count:place.querySelector(".podium-count strong"),
+    rank:place.querySelector(".podium-rank"),
+    person:place.querySelector(".podium-person"),
+    previousId:null,
+}));
+
+function paintShowcase(data) {
+    const total = $("hero-total");
+    const next = data ? number(data.total) : "–";
+    if (next !== total.textContent) {
+        total.textContent = next;
+        total.setAttribute("aria-label", data ? "コメント合計 " + next + "件" : "コメント合計、集計前");
+        animate(total,[{opacity:.5,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:250,easing});
+    }
+
+    for (const [index,row] of podiumRows.entries()) {
+        const entry = data?.posts[index];
+        const id = entry?.id ?? null;
+        if (id !== row.previousId) {
+            row.avatar.replaceChildren(entry ? avatarFor(entry.id,entry.name) : document.createTextNode("–"));
+            const name = document.createElement(entry ? "a" : "span");
+            name.className = "podium-name";
+            if (entry) {
+                name.href = profileAddress(entry.name);
+                name.target = "_blank";
+                name.rel = "noopener";
+            }
+            row.name.replaceWith(name);
+            row.name = name;
+            row.previousId = id;
+            row.place.dataset.empty = String(!entry);
+            if (entry) animate(row.person,[{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"none"}],
+                {duration:240,easing});
+        }
+        row.name.textContent = entry?.name ?? "–";
+        row.name.title = entry?.name ?? "";
+        row.count.textContent = entry ? number(entry.count) : "–";
+        row.rank.textContent = entry?.rank ?? index+1;
+    }
 }
 
 function render() {
@@ -491,6 +543,7 @@ function render() {
     const marker = report.start + (waiting ? "/waiting" : "/live");
     const partial = !waiting && !report.ready;
     updateCountdown(now);
+    paintShowcase(!waiting && (report.ready || report.finished) ? active : null);
     $("window-range").textContent = (report.tentative ? "予定 · " : "") + range;
     $("event-data").hidden = false;
     $("prelive").hidden = !waiting;
@@ -498,7 +551,6 @@ function render() {
     $("prelive-copy").textContent = report.studio
         ? "開始時刻から集計。投稿が入るとランキングに表示されます。"
         : "特設スタジオの発表後に、このページで集計します。";
-    $("hero-action").firstChild.nodeValue = "集計を見る ";
     $("pending").hidden = Boolean(report.studio);
     const eventLink = $("event-link");
     eventLink.hidden = !report.studio;
@@ -530,9 +582,15 @@ function render() {
         return;
     }
     buildChart(active.hours.length, Number(report.start.slice(11,13)) * 60 + Number(report.start.slice(14,16)));
-    counter(active.total, active.total >= Number(lastDigits.replaceAll(",","")) ? 1 : -1);
-    $("roots").textContent = number(active.roots);
-    $("replies").textContent = number(active.replies);
+    if (waiting) {
+        $("counter").textContent = "–";
+        $("counter").setAttribute("aria-label","集計前");
+        lastDigits = "";
+    } else {
+        counter(active.total, active.total >= Number(lastDigits.replaceAll(",","")) ? 1 : -1);
+    }
+    $("roots").textContent = waiting ? "–" : number(active.roots);
+    $("replies").textContent = waiting ? "–" : number(active.replies);
     chartFor(active, partial);
     paintRanking($("post-rank"), active.posts, partial, shown !== marker);
     paintRanking($("reply-rank"), active.received, partial, shown !== marker);

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f7f8fc">
+<meta name="theme-color" content="#101933">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
-<title>悪魔合体｜過疎スタ × るる談所</title>
-<link rel="stylesheet" href="/style.css?v=tempo6">
+<title>過疎スタ × るる談｜悪魔合体</title>
+<link rel="stylesheet" href="/style.css?v=podium7">
 <script>
   try {
     if (!sessionStorage.getItem("akuma-opening-v6") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -22,48 +22,70 @@
     }
   } catch {}
 </script>
-<script defer src="/app.js?v=focus4"></script>
+<script defer src="/app.js?v=podium7"></script>
 <script defer src="/opening.js?v=tempo6"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
-<header class="top">
-  <div class="top-inner">
-    <a href="/" class="mark"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span>悪魔合体</a>
-    <nav class="section-nav" aria-label="ページ内メニュー">
-      <a href="#live">集計</a><a href="#rankings">ランキング</a><a href="#studios">参加スタジオ</a>
-    </nav>
-    <div class="header-actions">
-      <button class="replay" id="replay-intro" type="button" title="オープニングを再生" aria-label="オープニングを再生"><span aria-hidden="true">▶</span></button>
-      <a class="studio-link" href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">企画案内 <span aria-hidden="true">↗</span></a>
-    </div>
-  </div>
-</header>
 <main>
-  <div class="shell">
-    <section class="campaign-hero" aria-labelledby="campaign-title">
-      <div class="campaign-copy">
-        <p class="collab">過疎スタ <span aria-hidden="true">×</span> るる談所</p>
-        <h1 id="campaign-title">悪魔合体</h1>
-        <p class="campaign-lead">一夜限り、ふたつの雑談所がひとつに。</p>
-        <div class="countdown" id="countdown" aria-labelledby="countdown-label">
-          <p id="countdown-label">お試し交流会の開始まで</p>
-          <div class="countdown-units" role="timer" aria-label="開始までの残り時間">
-            <div id="countdown-days" hidden><strong data-timer="days">00</strong><span>日</span></div>
-            <div><strong data-timer="hours">--</strong><span>時間</span></div>
-            <div><strong data-timer="minutes">--</strong><span>分</span></div>
-            <div><strong data-timer="seconds">--</strong><span>秒</span></div>
+  <section class="campaign-hero" aria-labelledby="campaign-title">
+    <img class="hero-background" src="/media/collab-hero.webp" alt="" width="1920" height="1080" fetchpriority="high">
+    <div class="hero-shade" aria-hidden="true"></div>
+    <div class="hero-content">
+      <h1 id="campaign-title">過疎スタ <span>×</span> るる談</h1>
+      <div class="showcase">
+        <div class="hero-score">
+          <div class="countdown" id="countdown" aria-labelledby="countdown-label">
+            <p id="countdown-label">お試し交流会の開始まで</p>
+            <div class="countdown-units" role="timer" aria-label="開始までの残り時間">
+              <div id="countdown-days" hidden><strong data-timer="days">00</strong><span>日</span></div>
+              <div><strong data-timer="hours">–</strong><span>時間</span></div>
+              <div><strong data-timer="minutes">–</strong><span>分</span></div>
+              <div><strong data-timer="seconds">–</strong><span>秒</span></div>
+            </div>
+          </div>
+          <div class="hero-total">
+            <p>コメント合計</p>
+            <strong id="hero-total" aria-label="コメント合計、集計前">–</strong><span>件</span>
           </div>
         </div>
-        <a class="primary-link" id="hero-action" href="#live">開催情報を見る <span aria-hidden="true">↓</span></a>
+        <section class="hero-leaders" aria-labelledby="podium-title">
+          <h2 id="podium-title">コメント TOP 3</h2>
+          <ol class="podium" id="hero-podium" aria-label="コメント投稿数の上位3人">
+            <li class="podium-place place-1" data-empty="true">
+              <div class="podium-person">
+                <span class="podium-avatar" aria-hidden="true">–</span>
+                <span class="podium-name">–</span>
+                <span class="podium-count"><strong>–</strong><small>件</small></span>
+              </div>
+              <div class="podium-step"><span class="podium-rank">1</span></div>
+            </li>
+            <li class="podium-place place-2" data-empty="true">
+              <div class="podium-person">
+                <span class="podium-avatar" aria-hidden="true">–</span>
+                <span class="podium-name">–</span>
+                <span class="podium-count"><strong>–</strong><small>件</small></span>
+              </div>
+              <div class="podium-step"><span class="podium-rank">2</span></div>
+            </li>
+            <li class="podium-place place-3" data-empty="true">
+              <div class="podium-person">
+                <span class="podium-avatar" aria-hidden="true">–</span>
+                <span class="podium-name">–</span>
+                <span class="podium-count"><strong>–</strong><small>件</small></span>
+              </div>
+              <div class="podium-step"><span class="podium-rank">3</span></div>
+            </li>
+          </ol>
+        </section>
       </div>
-      <div class="duo-art" aria-label="過疎スタとるる談所のスタジオ画像">
-        <figure class="duo-card kaso"><img src="/media/kaso-studio.webp?v=2" alt="" fetchpriority="high"><figcaption>過疎スタ</figcaption></figure>
-        <figure class="duo-card ruru"><img src="/media/ruru-studio.webp?v=2" alt="" fetchpriority="high"><figcaption>るる談所</figcaption></figure>
-        <div class="duo-plus" aria-hidden="true">×</div>
+      <div class="hero-actions">
+        <a class="primary-link" id="hero-action" href="#live">集計を見る <span aria-hidden="true">↓</span></a>
+        <button class="replay" id="replay-intro" type="button" title="オープニングを再生" aria-label="オープニングを再生"><span aria-hidden="true">▶</span></button>
       </div>
-    </section>
-
+    </div>
+  </section>
+  <div class="shell">
     <section id="live" class="dashboard" aria-labelledby="live-title">
       <header class="dash-head"><div><h2 id="live-title">交流会の記録</h2></div>
         <nav class="segmented" aria-label="集計イベント">
