@@ -25,6 +25,7 @@ FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/opening.js": ("opening.js", "text/javascript; charset=utf-8"),
     "/media/weekly-cast.json": ("media/weekly-cast.json", "application/json; charset=utf-8"),
+    "/media/avatar/171991532": ("media/avatar-171991532.webp", "image/webp"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     **{f"/media/{name}.webp": (f"media/{name}.webp", "image/webp") for name in (
@@ -53,7 +54,8 @@ def warm_avatar_batch(origin, next_check):
                 for kind in ("posts", "received"):
                     for row in packet["today"][kind]:
                         ident = row["id"]
-                        if type(ident) is int and avatar_id(f"/media/avatar/{ident}") is not None:
+                        path = f"/media/avatar/{ident}"
+                        if type(ident) is int and path not in FILES and avatar_id(path) is not None:
                             candidates[ident] = min(row["rank"], candidates.get(ident, row["rank"]))
         except (OSError, ValueError, KeyError, TypeError):
             continue
