@@ -28,6 +28,15 @@ FILES = {
 }
 
 
+def aggregate_only(data):
+    packet = json.loads(data)
+    if not isinstance(packet, dict):
+        raise ValueError("Unexpected aggregate packet")
+    packet.pop("recent_comments", None)
+    packet.pop("comments_ready", None)
+    return json.dumps(packet, ensure_ascii=False, separators=(",", ":")).encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -88,10 +97,12 @@ class Handler(BaseHTTPRequestHandler):
         if stream and self.command != "GET":
             self.json({"message": "GETで接続してください"}, 405)
             return
+        snapshot = path.startswith("/api/live?")
         headers = {}
-        if tag := self.headers.get("If-None-Match"):
+        if not snapshot and (tag := self.headers.get("If-None-Match")):
             headers["If-None-Match"] = tag
-        request = Request(DATA_ORIGIN + path, headers=headers, method=self.command)
+        request = Request(DATA_ORIGIN + path, headers=headers,
+                          method="GET" if snapshot else self.command)
         try:
             origin = urlopen(request, timeout=65)
         except HTTPError as error:
@@ -100,8 +111,19 @@ class Handler(BaseHTTPRequestHandler):
             self.json({"message": "集計サーバーに一時的に接続できません"}, 503)
             return
         with origin:
+            if snapshot and origin.status == 200:
+                # Keep the public feed aggregate-only while the collector is on an older deploy.
+                try:
+                    data = aggregate_only(origin.read())
+                except ValueError:
+                    self.json({"message": "集計データを読み取れません"}, 502)
+                    return
+                self.reply(data, "application/json; charset=utf-8")
+                return
             self.send_response(origin.status)
             for name in ("Content-Type", "Cache-Control", "Content-Length", "ETag", "X-Content-Type-Options"):
+                if stream and origin.status == 200 and name in {"Content-Length", "ETag"}:
+                    continue
                 if value := origin.headers.get(name):
                     self.send_header(name, value)
             if stream:
@@ -111,6 +133,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if stream and origin.status == 200:
                 for line in origin:
+                    if line.startswith(b"data: "):
+                        try:
+                            line = b"data: " + aggregate_only(line[6:]) + b"\n"
+                        except ValueError:
+                            return
                     self.wfile.write(line)
                     self.wfile.flush()
             else:

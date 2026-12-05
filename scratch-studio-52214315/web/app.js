@@ -212,123 +212,6 @@ function avatarFor(id, name) {
     return avatar;
 }
 
-const effects = $("comment-effects");
-const balloons = $("comment-balloons");
-const compactViewport = matchMedia("(max-width:730px)");
-const preferenceKey = "studio-comment-effects";
-let requestedEffects = true;
-try {
-    requestedEffects = localStorage.getItem(preferenceKey) !== "off";
-} catch {
-    // The checkbox still works for this visit in private or restricted storage.
-}
-let pendingBalloons = [];
-const activeBalloons = new Map();
-const seenComments = new Map();
-let baselineTime = null;
-let nextLaunch = 0;
-let launchTimer;
-
-function syncEffects() {
-    effects.checked = requestedEffects && !reduced.matches;
-    effects.disabled = reduced.matches;
-    effects.title = reduced.matches ? "端末の「視差効果を減らす」設定に従っています" : "";
-}
-
-function clearBalloons() {
-    clearTimeout(launchTimer);
-    pendingBalloons = [];
-    for (const motion of activeBalloons.values()) motion.cancel();
-    activeBalloons.clear();
-    balloons.replaceChildren();
-    nextLaunch = 0;
-    baselineTime = null;
-}
-
-function launchBalloons() {
-    clearTimeout(launchTimer);
-    if (!effects.checked || document.hidden || !pendingBalloons.length ||
-        activeBalloons.size >= (compactViewport.matches ? 1 : 2)) return;
-    const delay = nextLaunch - performance.now();
-    if (delay > 0) {
-        launchTimer = setTimeout(launchBalloons, delay);
-        return;
-    }
-    const comment = pendingBalloons.shift();
-    const lane = activeBalloons.has(0) ? 1 : 0;
-    const card = document.createElement("div");
-    card.className = "comment-balloon";
-    card.dataset.lane = String(lane);
-    const author = document.createElement("strong");
-    author.className = "balloon-author";
-    author.textContent = comment.root ? "↳ " + comment.name : comment.name;
-    const text = document.createElement("p");
-    text.className = "balloon-text";
-    text.textContent = comment.body;
-    card.append(author, text);
-    balloons.append(card);
-    const style = getComputedStyle(card);
-    const opacity = Number(style.getPropertyValue("--balloon-opacity"));
-    const rise = style.getPropertyValue("--balloon-rise").trim();
-    const motion = animate(card, [
-        {transform:"translate3d(0, 15px, 0) scale(.96)",opacity:0},
-        {offset:.16,transform:"translate3d(-5px, -8vh, 0) scale(1)",opacity},
-        {offset:.58,transform:"translate3d(1px, -25vh, 0)",opacity},
-        {transform:`translate3d(-14px, ${rise}, 0) scale(.98)`,opacity:0}
-    ], {duration:6200,easing:"linear",fill:"both"});
-    if (!motion) {
-        card.remove();
-        return;
-    }
-    activeBalloons.set(lane, motion);
-    nextLaunch = performance.now() + 1850;
-    motion.onfinish = () => {
-        activeBalloons.delete(lane);
-        card.remove();
-        launchBalloons();
-    };
-    launchBalloons();
-}
-
-function observeComments(value) {
-    const at = Date.parse(value.served_at || value.updated);
-    if (!value.comments_ready || !Number.isFinite(at) || !effects.checked || document.hidden) return;
-    const entries = value.recent_comments ?? [];
-    const fresh = [];
-    for (const [id, when] of seenComments) {
-        if (when < at - 90000) seenComments.delete(id);
-    }
-    for (const entry of entries) {
-        const posted = Date.parse(entry.posted);
-        if (!Number.isFinite(posted) || posted < at - 45000 || seenComments.has(entry.id)) continue;
-        seenComments.set(entry.id, posted);
-        if (baselineTime !== null && posted > baselineTime && entry.body.trim()) fresh.push(entry);
-    }
-    baselineTime ??= at;
-    if (fresh.length) {
-        pendingBalloons = [...pendingBalloons, ...fresh.slice(0, 2).reverse()].slice(-2);
-        launchBalloons();
-    }
-}
-
-syncEffects();
-effects.addEventListener("change", () => {
-    requestedEffects = effects.checked;
-    try {
-        localStorage.setItem(preferenceKey, requestedEffects ? "on" : "off");
-    } catch {
-        // Keep the choice in memory for this visit.
-    }
-    clearBalloons();
-});
-reduced.addEventListener("change", () => {
-    clearBalloons();
-    syncEffects();
-});
-document.addEventListener("visibilitychange", () => {
-    if (document.hidden) clearBalloons();
-});
-
 function rankRow(id, name) {
     const row = document.createElement("div");
     row.className = "rank";
@@ -573,14 +456,12 @@ function render() {
     $("coverage").textContent = "公開コメントを集計。返信は開始前8日間から終了までに作られたスレッドが対象です。"
           + (active.unresolved ? " 宛先不明 " + active.unresolved + "件。" : "");
     $("last-update").textContent = !waiting && report.updated ? "最終取得 " + eventFormat.format(new Date(report.updated)) + " JST" : "";
-    $("comment-effects").disabled = waiting;
     shown = marker;
 }
 
 function receive(value) {
     if (current && value.today.date === current.today.date && value.revision < current.revision
         && value.updated && current.updated && value.updated <= current.updated) return;
-    observeComments(value);
     current = value;
     lastPacket = Date.now();
     render();

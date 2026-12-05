@@ -7,15 +7,12 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from heapq import nlargest
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from event_data import TOKYO
 PAGE = 40
-RECENT_LIMIT = 12
-RECENT_WINDOW = timedelta(hours=1)
 BASE = "https://api.scratch.mit.edu/studios"
 
 
@@ -28,26 +25,16 @@ class Entry:
     root: int
     recipient: int | None
     reply_count: int
-    body: str = ""
 
     @classmethod
-    def parse(cls, data, show_after=None):
+    def parse(cls, data):
         author = data.get("author") or {}
         when = datetime.fromisoformat(data["datetime_created"].replace("Z", "+00:00")).astimezone(TOKYO)
-        content = data.get("content")
-        body = content if (show_after and when >= show_after and isinstance(content, str)
-                           and data.get("visibility") == "visible") else ""
         return cls(
             int(data["id"]), author.get("id"), author.get("username") or "",
             when,
             data.get("parent_id") or 0, data.get("commentee_id"), int(data.get("reply_count") or 0),
-            body,
         )
-
-    def recent_comment(self):
-        return {"id": self.id, "author_id": self.author_id, "name": self.username,
-                "posted": self.when.isoformat(), "body": self.body, "root": self.root}
-
 
 def rank(counter, names, breakdown=None):
     ordered = sorted(counter.items(), key=lambda item: (-item[1], names[item[0]].casefold(), item[0]))
@@ -101,9 +88,8 @@ def summarize(roots, replies, event, stop):
 
 
 class ScratchSource:
-    def __init__(self, studio, comments_since=None):
+    def __init__(self, studio):
         self.base = f"{BASE}/{studio}/comments"
-        self.comments_since = comments_since
         self.next_request = 0
         self.throttle = threading.Lock()
 
@@ -119,12 +105,10 @@ class ScratchSource:
         try:
             with urlopen(Request(url, headers={"Accept": "application/json",
                          "User-Agent": "StudioActivityDashboard/1.0"}), timeout=12) as response:
-                show_after = (max(self.comments_since, datetime.now(TOKYO) - RECENT_WINDOW)
-                              if self.comments_since else None)
                 items = json.load(response)
                 if not isinstance(items, list):
                     raise ValueError("Unexpected Scratch response")
-                return [Entry.parse(item, show_after) for item in items
+                return [Entry.parse(item) for item in items
                         if item.get("visibility", "visible") == "visible"], len(items)
         except HTTPError as error:
             if error.code == 429:
@@ -146,7 +130,7 @@ class Feed:
     def __init__(self, event, store, legacy_path=None, source=None):
         self.event = event
         self.store = store
-        self.source = source or ScratchSource(event.studio, event.start)
+        self.source = source or ScratchSource(event.studio)
         self.legacy_path = legacy_path
         self.last_saved = 0
         self.changed = threading.Condition()
@@ -160,7 +144,6 @@ class Feed:
             "event": event.key, "tentative": event.tentative,
             "revision": 0, "updated": None, "ready": False, "error": None,
             "finished": False, "today": summarize({}, {}, event, event.end),
-            "recent_comments": [], "comments_ready": False,
         }
     def start(self):
         if self.event.studio:
@@ -181,7 +164,7 @@ class Feed:
         return f"{self.event.key}:{self.event.studio}:{self.event.start.isoformat()}:{self.event.end.isoformat()}"
 
     def _save(self):
-        checkpoint = {**self.packet, "recent_comments": [], "comments_ready": False, "error": None}
+        checkpoint = {**self.packet, "error": None}
         durable = self.store.save_result(self._key(), json.dumps(checkpoint, ensure_ascii=False))
         self.last_saved = time.monotonic()
         return durable
@@ -260,14 +243,8 @@ class Feed:
         replies = {}
         for _, _, rows in self.threads.values():
             replies.update(rows)
-        cutoff = max(self.event.start, now - RECENT_WINDOW)
-        recent = nlargest(RECENT_LIMIT, (row for row in (*roots.values(), *replies.values())
-                          if row.body and cutoff <= row.when < min(now, self.event.end)),
-                          key=lambda row: (row.when, row.id))
         self._publish(today=summarize(roots, replies, self.event, min(now, self.event.end)),
-                      recent_comments=[] if finish else [row.recent_comment() for row in recent],
-                      updated=datetime.now(TOKYO).isoformat(), error=None, ready=True,
-                      comments_ready=not finish, finished=finish)
+                      updated=datetime.now(TOKYO).isoformat(), error=None, ready=True, finished=finish)
 
     def _run(self):
         self._restore()
