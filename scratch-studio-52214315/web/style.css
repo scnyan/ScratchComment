@@ -26,10 +26,11 @@ h1,h2,h3,h4,p,figure {margin:0}
 .skip:focus {transform:none}
 /* Main stage */
 .shell {width:min(100%,1330px);margin:auto;padding:22px 28px 30px}
-.campaign-hero {position:relative;isolation:isolate;overflow:hidden;min-height:min(760px,100svh);display:grid;align-items:center;background:#111c3c;color:#fff}
-.hero-background,.hero-shade {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-.hero-background {object-fit:cover;object-position:center}
-.hero-shade {background:linear-gradient(180deg,#0b1533bf 0%,#101a3b3d 24%,#111b3f5e 44%,#101832ed 100%),linear-gradient(90deg,#101a4091,#111e3f15 54%,#1721404d)}
+.campaign-hero {background:linear-gradient(#111c3c,#111a35);color:#fff}
+.campaign-artwork {background:#07080b;display:grid;justify-items:center}
+.campaign-artwork img {display:block;width:100%;height:auto}
+.campaign-title-art {max-width:960px}
+.campaign-collab-art {max-width:1060px}
 .hero-content {width:min(1160px,100%);margin:auto;padding:clamp(28px,5.6vw,72px) clamp(16px,4vw,52px) 34px}
 .campaign-hero h1 {margin:0 auto 23px;text-align:center;font-size:clamp(2.35rem,7vw,6rem);line-height:1.08;font-weight:880;letter-spacing:-.075em;white-space:nowrap;text-shadow:0 5px 24px #050b23,0 2px 9px #050b23}
 .campaign-hero h1 span {display:inline-block;margin-inline:.025em;color:#d4e4ff;font-size:.86em}
@@ -284,8 +285,6 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 .rank-select button[aria-pressed="true"] {color:#103d9a;background:#d9e6ff}
 @media (max-width:740px) {
   .shell {padding:12px 12px 22px}
-  .campaign-hero {min-height:0}
-  .hero-background {object-position:50% 0}
   .hero-content {padding:26px 13px 21px}
   .campaign-hero h1 {font-size:clamp(2.05rem,9vw,4.4rem);margin-bottom:18px}
   .showcase {grid-template-columns:1fr;gap:10px}

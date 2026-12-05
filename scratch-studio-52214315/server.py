@@ -22,7 +22,7 @@ FILES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     **{f"/media/{name}.webp": (f"media/{name}.webp", "image/webp") for name in (
-        "kaso-studio", "ruru-studio", "campaign", "collab-hero",
+        "kaso-studio", "ruru-studio", "campaign", "collab-hero", "campaign-title",
         *(f"{group}-weekly-{index}" for group in ("kaso", "ruru") for index in range(5))
     )},
 }
