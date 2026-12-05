@@ -12,7 +12,7 @@
 </style>
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v12") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v14") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       for (const group of ["kaso", "ruru"]) {
         const link = document.createElement("link");
@@ -26,7 +26,7 @@
 </script>
 <link rel="stylesheet" href="/style.css?v=metrics13">
 <script defer src="/app.js?v=metrics13"></script>
-<script defer src="/opening.js?v=black12" onerror="document.documentElement.classList.remove('opening-boot')"></script>
+<script defer src="/opening.js?v=intro14" onerror="document.documentElement.classList.remove('opening-boot')"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
