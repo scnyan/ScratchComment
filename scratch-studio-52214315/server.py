@@ -15,12 +15,12 @@ WEB = Path(__file__).with_name("web")
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/opening.js": ("opening.js", "text/javascript; charset=utf-8"),
-    "/media/cast-counts.json": ("media/cast-counts.json", "application/json; charset=utf-8"),
+    "/media/weekly-cast.json": ("media/weekly-cast.json", "application/json; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     **{f"/media/{name}.webp": (f"media/{name}.webp", "image/webp") for name in (
         "kaso-studio", "ruru-studio", "campaign",
-        *(f"{group}-cast-{index}" for group in ("kaso", "ruru") for index in range(4))
+        *(f"{group}-weekly-{index}" for group in ("kaso", "ruru") for index in range(5))
     )},
 }
 

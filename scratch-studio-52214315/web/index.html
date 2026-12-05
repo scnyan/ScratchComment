@@ -6,17 +6,17 @@
 <meta name="theme-color" content="#f7f8fc">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
 <title>悪魔合体｜過疎スタ × るる談所</title>
-<link rel="stylesheet" href="/style.css?v=material2">
+<link rel="stylesheet" href="/style.css?v=expressive3">
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v2") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v3") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       setTimeout(() => document.documentElement.classList.remove("opening-boot"), 1500);
     }
   } catch {}
 </script>
-<script defer src="/app.js?v=material2"></script>
-<script defer src="/opening.js?v=material2"></script>
+<script defer src="/app.js?v=expressive3"></script>
+<script defer src="/opening.js?v=expressive3"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -24,7 +24,7 @@
   <div class="top-inner">
     <a href="/" class="mark"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span>悪魔合体</a>
     <nav class="section-nav" aria-label="ページ内メニュー">
-      <a href="#live">ライブ集計</a><a href="#studios">参加スタジオ</a>
+      <a href="#live">集計</a><a href="#rankings">ランキング</a><a href="#studios">参加スタジオ</a>
     </nav>
     <div class="header-actions">
       <button class="replay" id="replay-intro" type="button" title="オープニングを再生" aria-label="オープニングを再生"><span aria-hidden="true">▶</span></button>
@@ -57,8 +57,8 @@
       </div>
     </section>
 
-    <section id="live" aria-labelledby="live-title">
-      <header class="dash-head"><div><p class="eyeline">ライブ集計</p><h2 id="live-title">交流会の記録</h2></div>
+    <section id="live" class="dashboard" aria-labelledby="live-title">
+      <header class="dash-head"><div><h2 id="live-title">交流会の記録</h2></div>
         <nav class="segmented" aria-label="集計イベント">
           <a id="trial-tab" href="/?event=trial#live" aria-current="page">お試し</a>
           <a id="main-tab" href="/?event=main#live">年越し本番</a>
@@ -74,7 +74,7 @@
         <p id="pending-message">開催時刻と特設スタジオは、主催者の発表後に更新します。</p>
         <a href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">主催者の企画案内 ↗</a>
       </div>
-      <p class="prelive" id="prelive" hidden>集計は開始時刻に自動で始まります。</p>
+      <p class="prelive" id="prelive" hidden><strong>プレビュー</strong><span id="prelive-copy">サンプルデータを表示しています。開催時刻になるとライブ集計に切り替わります。</span></p>
       <div id="event-data" hidden>
         <section class="hero" aria-labelledby="title">
           <div class="hero-copy">
@@ -126,7 +126,7 @@
     </section>
 
     <section class="studios" id="studios" aria-labelledby="studios-title">
-      <header class="dash-head"><div><p class="eyeline">参加スタジオ</p><h2 id="studios-title">ふたつの雑談所</h2></div></header>
+      <header class="dash-head"><div><h2 id="studios-title">参加スタジオ</h2></div></header>
       <div class="studio-grid">
         <a class="studio-card" href="https://scratch.mit.edu/studios/51980154/" target="_blank" rel="noopener">
           <img src="/media/kaso-studio.webp?v=2" alt="" width="350" height="200" loading="lazy">
@@ -149,9 +149,11 @@
   <div class="opening-stage" aria-hidden="true">
     <div class="opening-panel opening-kaso"><span>過疎スタ</span></div>
     <div class="opening-panel opening-ruru"><span>るる談所</span></div>
+    <div class="opening-orbit"><i></i><i></i><i></i></div>
     <div class="opening-flare"></div>
     <canvas id="opening-canvas"></canvas>
-    <div class="opening-wordmark"><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
+    <div class="opening-wordmark"><span class="opening-mark"><i></i><i></i></span><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
+    <div class="opening-progress"></div>
   </div>
   <button class="opening-skip" type="button" id="skip-intro" autofocus>スキップ <span aria-hidden="true">↗</span></button>
 </dialog>
