@@ -5,13 +5,16 @@ import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 
 from event_data import EVENTS
 from metrics import Feed
 from storage import Store, avatar_id, etag
 
 WEB = Path(__file__).with_name("web")
+DATA_ORIGIN = "https://akumagattai-52214315.onrender.com"
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/opening.js": ("opening.js", "text/javascript; charset=utf-8"),
@@ -65,6 +68,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(data, mime, cache=cache, validate=True)
             elif url.path == "/healthz":
                 self.json({"status": "ok"})
+            elif self.server.frontend_only and (
+                (url.path in {"/api/live", "/api/stream"} and key in EVENTS) or ident
+            ):
+                path = f"/media/avatar/{ident}" if ident else f"{url.path}?event={key}"
+                self.forward(path, stream=url.path == "/api/stream")
             elif url.path == "/api/live" and feed:
                 self.json(feed.snapshot())
             elif url.path == "/api/stream" and feed and self.command == "GET":
@@ -75,6 +83,38 @@ class Handler(BaseHTTPRequestHandler):
                 self.json({"message": "ページがありません"}, 404)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
+
+    def forward(self, path, *, stream):
+        if stream and self.command != "GET":
+            self.json({"message": "GETで接続してください"}, 405)
+            return
+        headers = {}
+        if tag := self.headers.get("If-None-Match"):
+            headers["If-None-Match"] = tag
+        request = Request(DATA_ORIGIN + path, headers=headers, method=self.command)
+        try:
+            origin = urlopen(request, timeout=65)
+        except HTTPError as error:
+            origin = error
+        except (URLError, TimeoutError):
+            self.json({"message": "集計サーバーに一時的に接続できません"}, 503)
+            return
+        with origin:
+            self.send_response(origin.status)
+            for name in ("Content-Type", "Cache-Control", "Content-Length", "ETag", "X-Content-Type-Options"):
+                if value := origin.headers.get(name):
+                    self.send_header(name, value)
+            if stream:
+                self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            if self.command == "HEAD" or origin.status == 304:
+                return
+            if stream and origin.status == 200:
+                for line in origin:
+                    self.wfile.write(line)
+                    self.wfile.flush()
+            else:
+                self.wfile.write(origin.read())
 
     def avatar(self, ident):
         known = any(entry["id"] == ident for feed in self.server.feeds.values()
@@ -113,15 +153,20 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    store = Store(os.environ.get("CACHE_PATH", "/tmp/akumagattai/cache.sqlite3"), os.environ.get("DATABASE_URL"))
-    legacy_path = os.environ.get("STUDIO_RESULT_PATH", "/tmp/scratch-52214315/result.json")
+    frontend_only = os.environ.get("AKUMA_FRONTEND_ONLY") == "1"
     with ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler) as server:
-        server.store = store
+        server.frontend_only = frontend_only
         server.files = {route: ((WEB / path).read_bytes(), mime) for route, (path, mime) in FILES.items()
                         if (WEB / path).is_file()}
-        server.feeds = {key: Feed(event, store, legacy_path if key == "trial" else None)
-                        for key, event in EVENTS.items()}
-        for feed in server.feeds.values():
-            feed.start()
+        if frontend_only:
+            server.feeds = {}
+        else:
+            server.store = Store(os.environ.get("CACHE_PATH", "/tmp/akumagattai/cache.sqlite3"),
+                                 os.environ.get("DATABASE_URL"))
+            legacy_path = os.environ.get("STUDIO_RESULT_PATH", "/tmp/scratch-52214315/result.json")
+            server.feeds = {key: Feed(event, server.store, legacy_path if key == "trial" else None)
+                            for key, event in EVENTS.items()}
+            for feed in server.feeds.values():
+                feed.start()
         print(f"Akumagattai listening on {server.server_port}", flush=True)
         server.serve_forever()

@@ -6,17 +6,17 @@
 <meta name="theme-color" content="#f7f8fc">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
 <title>悪魔合体｜過疎スタ × るる談所</title>
-<link rel="stylesheet" href="/style.css?v=expressive3">
+<link rel="stylesheet" href="/style.css?v=focus4">
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v3") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v4") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       setTimeout(() => document.documentElement.classList.remove("opening-boot"), 1500);
     }
   } catch {}
 </script>
-<script defer src="/app.js?v=expressive3"></script>
-<script defer src="/opening.js?v=expressive3"></script>
+<script defer src="/app.js?v=focus4"></script>
+<script defer src="/opening.js?v=focus4"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -74,7 +74,7 @@
         <p id="pending-message">開催時刻と特設スタジオは、主催者の発表後に更新します。</p>
         <a href="https://scratch.mit.edu/projects/1446276557/" target="_blank" rel="noopener">主催者の企画案内 ↗</a>
       </div>
-      <p class="prelive" id="prelive" hidden><strong>プレビュー</strong><span id="prelive-copy">サンプルデータを表示しています。開催時刻になるとライブ集計に切り替わります。</span></p>
+      <p class="prelive" id="prelive" hidden><strong id="prelive-state">開始前</strong><span id="prelive-copy">開催時刻から公開コメントを集計します。</span></p>
       <div id="event-data" hidden>
         <section class="hero" aria-labelledby="title">
           <div class="hero-copy">
@@ -89,12 +89,16 @@
         </section>
         <section class="rankings" id="rankings" aria-labelledby="rank-title">
           <header class="section-head"><h3 id="rank-title">ユーザーランキング</h3><span id="rank-date"></span></header>
-          <div class="ranks">
-            <article class="rank-panel activity">
+          <div class="rank-select" role="group" aria-label="表示するランキング">
+            <button type="button" data-rank="posts" aria-controls="post-panel" aria-pressed="true">投稿数</button>
+            <button type="button" data-rank="received" aria-controls="reply-panel" aria-pressed="false">返信獲得数</button>
+          </div>
+          <div class="ranks" id="rank-panels" data-view="posts">
+            <article class="rank-panel activity" id="post-panel">
               <div class="panel-head"><span class="symbol" aria-hidden="true">↗</span><div><h4>投稿した数</h4><p>親コメントと返信の送信数</p></div></div>
               <div id="post-rank" class="rank-grid" tabindex="0" role="region" aria-label="投稿ランキング"></div>
             </article>
-            <article class="rank-panel incoming">
+            <article class="rank-panel incoming" id="reply-panel">
               <div class="panel-head"><span class="symbol" aria-hidden="true">↶</span><div><h4>返信をもらった数</h4><p>受け取った返信の件数</p></div></div>
               <div id="reply-rank" class="rank-grid" tabindex="0" role="region" aria-label="返信獲得ランキング"></div>
             </article>
@@ -152,7 +156,7 @@
     <div class="opening-orbit"><i></i><i></i><i></i></div>
     <div class="opening-flare"></div>
     <canvas id="opening-canvas"></canvas>
-    <div class="opening-wordmark"><span class="opening-mark"><i></i><i></i></span><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
+    <div class="opening-wordmark"><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
     <div class="opening-progress"></div>
   </div>
   <button class="opening-skip" type="button" id="skip-intro" autofocus>スキップ <span aria-hidden="true">↗</span></button>

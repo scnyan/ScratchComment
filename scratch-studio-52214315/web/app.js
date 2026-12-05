@@ -157,6 +157,7 @@ function chartFor(day, partial) {
     const changedHour = chart.dataset.choice !== choice;
     chart.dataset.choice = choice;
     chartSignature = signature;
+    chart.dataset.empty = String(max === 0);
 
     const hasDetail = Boolean(day.quarters);
     const peakHours = hours.map((count, index) => count === max ? index : -1).filter(index => index >= 0);
@@ -417,7 +418,8 @@ function paintRanking(parent, entries, partial, separateDay) {
     if (!entries.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = partial ? "集計中です。" : "この計測期間の投稿はありません。";
+        empty.textContent = partial ? "集計中です。" :
+            parent.id === "reply-rank" ? "返信獲得の記録はまだありません。" : "投稿の記録はまだありません。";
         fragment.append(empty);
     }
     const scroll = parent.scrollTop;
@@ -471,27 +473,9 @@ function updateCountdown(now = Date.now()) {
     return crossedStart;
 }
 
-function exampleSummary(length) {
-    const hourly = [34,76,108,149,195,244,171,105,57];
-    const hours = Array.from({length}, (_, hour) => hourly[hour % hourly.length]);
-    const quarters = hours.flatMap(value => {
-        const breaks = [Math.round(value*.20), Math.round(value*.44), Math.round(value*.68), value];
-        return breaks.map((total, index) => {
-            const count = total - (breaks[index - 1] ?? 0);
-            const roots = Math.round(count * .43);
-            return [roots, count - roots];
-        });
-    });
-    const total = hours.reduce((sum, count) => sum + count, 0);
-    const roots = quarters.reduce((sum, item) => sum + item[0], 0);
-    const authors = ["サンプル A","サンプル B","サンプル C","サンプル D","サンプル E"];
-    const order = (values, names, sends) => values.map((count, index) => ({
-        id: -1 - authors.indexOf(names[index]), name: names[index], rank: index + 1, count,
-        ...(sends ? {roots: Math.round(count*.44)} : {}),
-    }));
-    return {date:"preview",total,roots,replies:total-roots,hours,quarters,unresolved:0,
-        posts:order([86,73,65,52,40],authors,true),
-        received:order([63,56,47,39,28],[authors[2],authors[0],authors[4],authors[1],authors[3]],false)};
+function emptySummary(length) {
+    return {date:"waiting",total:0,roots:0,replies:0,hours:Array(length).fill(0),
+        quarters:Array.from({length:length*4},()=>[0,0]),unresolved:0,posts:[],received:[]};
 }
 
 function render() {
@@ -501,19 +485,20 @@ function render() {
     const range = eventFormat.format(start) + " 〜 " + eventFormat.format(end) + " JST";
     const now = Date.now();
     const upcoming = now < start;
-    const preview = !report.studio || upcoming;
+    const waiting = !report.studio || upcoming;
     const slots = Math.max(1, Math.round((end - start) / 3600000));
-    const active = preview ? exampleSummary(slots) : report.today;
-    const marker = report.start + (preview ? "/preview" : "/live");
-    const partial = !preview && !report.ready;
+    const active = report.today ?? (waiting ? emptySummary(slots) : null);
+    const marker = report.start + (waiting ? "/waiting" : "/live");
+    const partial = !waiting && !report.ready;
     updateCountdown(now);
     $("window-range").textContent = (report.tentative ? "予定 · " : "") + range;
     $("event-data").hidden = false;
-    $("prelive").hidden = !preview;
+    $("prelive").hidden = !waiting;
+    $("prelive-state").textContent = report.studio ? "開始前" : "発表待ち";
     $("prelive-copy").textContent = report.studio
-        ? "サンプルデータを表示しています。開催時刻になるとライブ集計に切り替わります。"
-        : "サンプルデータを表示しています。年越し本番の特設スタジオは発表待ちです。";
-    $("hero-action").firstChild.nodeValue = preview ? "集計プレビューを見る " : "集計を見る ";
+        ? "開始時刻から集計。投稿が入るとランキングに表示されます。"
+        : "特設スタジオの発表後に、このページで集計します。";
+    $("hero-action").firstChild.nodeValue = "集計を見る ";
     $("pending").hidden = Boolean(report.studio);
     const eventLink = $("event-link");
     eventLink.hidden = !report.studio;
@@ -521,23 +506,23 @@ function render() {
     const state = $("status");
     const stale = report.updated && now - Date.parse(report.updated) > 45000;
     let label = "ライブ集計中";
-    if (preview) label = "サンプルデータ";
+    if (waiting) label = report.studio ? "集計開始前" : "開催案内待ち";
     else if (!current) label = "集計サーバーに接続中";
     else if (report.finished) label = "計測終了";
     else if (report.error) label = "Scratchから再取得中";
     else if (now >= end) label = "最終集計中";
     else if (partial || stale) label = "集計を更新中";
-    state.dataset.mode = preview ? "preview" : label === "ライブ集計中" || report.finished ? "live" : "loading";
+    state.dataset.mode = waiting ? "waiting" : label === "ライブ集計中" || report.finished ? "live" : "loading";
     state.lastElementChild.textContent = label;
-    $("rank-date").textContent = preview ? "サンプルデータ" : range;
-    $("shown-date").textContent = preview ? "サンプルデータ · 日本時間" : "日本時間";
+    $("rank-date").textContent = waiting ? "まだ順位はありません" : range;
+    $("shown-date").textContent = "日本時間";
     if (!active) {
         $("counter").replaceChildren(document.createTextNode("—"));
         lastDigits = "";
         $("counter").setAttribute("aria-label", "集計サーバーに接続中");
         $("roots").textContent = "—";
         $("replies").textContent = "—";
-        const empty = {date:"connecting",hours:Array(slots).fill(0),quarters:Array.from({length:slots*4},()=>[0,0])};
+        const empty = emptySummary(slots);
         buildChart(slots, Number(report.start.slice(11,13))*60+Number(report.start.slice(14,16)));
         chartFor(empty,true);
         paintRanking($("post-rank"),[],true,true);
@@ -551,11 +536,10 @@ function render() {
     chartFor(active, partial);
     paintRanking($("post-rank"), active.posts, partial, shown !== marker);
     paintRanking($("reply-rank"), active.received, partial, shown !== marker);
-    $("coverage").textContent = preview ? "サンプルの数値とユーザー名は架空です。"
-        : "公開コメントを集計。返信は開始前8日間から終了までに作られたスレッドが対象です。"
+    $("coverage").textContent = "公開コメントを集計。返信は開始前8日間から終了までに作られたスレッドが対象です。"
           + (active.unresolved ? " 宛先不明 " + active.unresolved + "件。" : "");
-    $("last-update").textContent = !preview && report.updated ? "最終取得 " + eventFormat.format(new Date(report.updated)) + " JST" : "";
-    $("comment-effects").disabled = preview;
+    $("last-update").textContent = !waiting && report.updated ? "最終取得 " + eventFormat.format(new Date(report.updated)) + " JST" : "";
+    $("comment-effects").disabled = waiting;
     shown = marker;
 }
 
@@ -583,6 +567,14 @@ async function refresh() {
     } finally {
         fetching = false;
     }
+}
+
+for (const button of document.querySelectorAll(".rank-select button")) {
+    button.addEventListener("click", () => {
+        $("rank-panels").dataset.view = button.dataset.rank;
+        for (const option of button.parentElement.children)
+            option.setAttribute("aria-pressed", String(option === button));
+    });
 }
 
 const displayedHour = () => hourBars.findIndex(({bar}) => bar.getAttribute("aria-pressed") === "true");
