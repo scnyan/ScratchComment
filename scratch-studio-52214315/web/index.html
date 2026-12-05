@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#101933">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し合併と年越し本番の企画案内・コメント集計。">
 <title>過疎スタ × るる談｜悪魔合体</title>
-<link rel="stylesheet" href="/style.css?v=readable10">
+<link rel="stylesheet" href="/style.css?v=roll11">
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v10") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v11") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       for (const group of ["kaso", "ruru"]) {
         const link = document.createElement("link");
@@ -22,8 +22,8 @@
     }
   } catch {}
 </script>
-<script defer src="/app.js?v=readable10"></script>
-<script defer src="/opening.js?v=readable10"></script>
+<script defer src="/app.js?v=roll11"></script>
+<script defer src="/opening.js?v=roll11"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -35,6 +35,10 @@
     </div>
     <div class="hero-content">
       <h1 id="campaign-title">過疎スタ <span>×</span> るる談</h1>
+      <nav class="segmented hero-switch" aria-label="集計イベント">
+        <a id="trial-tab" href="/?event=trial" aria-current="page">お試し</a>
+        <a id="main-tab" href="/?event=main">本番</a>
+      </nav>
       <div class="showcase">
         <div class="hero-score">
           <div class="countdown" id="countdown" aria-labelledby="countdown-label">
@@ -46,40 +50,42 @@
               <div><strong data-timer="seconds">–</strong><span>秒</span></div>
             </div>
           </div>
+        </div>
+        <div class="hero-board">
           <div class="hero-total">
             <p>コメント合計</p>
-            <strong id="hero-total" aria-label="コメント合計、集計前">–</strong><span>件</span>
+            <strong id="hero-total" role="img" aria-label="コメント合計、集計前">–</strong><span>件</span>
           </div>
+          <section class="hero-leaders" aria-labelledby="podium-title">
+            <h2 id="podium-title">コメント TOP 3</h2>
+            <ol class="podium" id="hero-podium" aria-label="コメント投稿数の上位3人">
+              <li class="podium-place place-1" data-empty="true">
+                <div class="podium-person">
+                  <span class="podium-avatar" aria-hidden="true">–</span>
+                  <span class="podium-name">–</span>
+                  <span class="podium-count"><strong>–</strong><small>件</small></span>
+                </div>
+                <div class="podium-step"><span class="podium-rank">1</span></div>
+              </li>
+              <li class="podium-place place-2" data-empty="true">
+                <div class="podium-person">
+                  <span class="podium-avatar" aria-hidden="true">–</span>
+                  <span class="podium-name">–</span>
+                  <span class="podium-count"><strong>–</strong><small>件</small></span>
+                </div>
+                <div class="podium-step"><span class="podium-rank">2</span></div>
+              </li>
+              <li class="podium-place place-3" data-empty="true">
+                <div class="podium-person">
+                  <span class="podium-avatar" aria-hidden="true">–</span>
+                  <span class="podium-name">–</span>
+                  <span class="podium-count"><strong>–</strong><small>件</small></span>
+                </div>
+                <div class="podium-step"><span class="podium-rank">3</span></div>
+              </li>
+            </ol>
+          </section>
         </div>
-        <section class="hero-leaders" aria-labelledby="podium-title">
-          <h2 id="podium-title">コメント TOP 3</h2>
-          <ol class="podium" id="hero-podium" aria-label="コメント投稿数の上位3人">
-            <li class="podium-place place-1" data-empty="true">
-              <div class="podium-person">
-                <span class="podium-avatar" aria-hidden="true">–</span>
-                <span class="podium-name">–</span>
-                <span class="podium-count"><strong>–</strong><small>件</small></span>
-              </div>
-              <div class="podium-step"><span class="podium-rank">1</span></div>
-            </li>
-            <li class="podium-place place-2" data-empty="true">
-              <div class="podium-person">
-                <span class="podium-avatar" aria-hidden="true">–</span>
-                <span class="podium-name">–</span>
-                <span class="podium-count"><strong>–</strong><small>件</small></span>
-              </div>
-              <div class="podium-step"><span class="podium-rank">2</span></div>
-            </li>
-            <li class="podium-place place-3" data-empty="true">
-              <div class="podium-person">
-                <span class="podium-avatar" aria-hidden="true">–</span>
-                <span class="podium-name">–</span>
-                <span class="podium-count"><strong>–</strong><small>件</small></span>
-              </div>
-              <div class="podium-step"><span class="podium-rank">3</span></div>
-            </li>
-          </ol>
-        </section>
       </div>
       <div class="hero-actions">
         <a class="primary-link" id="hero-action" href="#live">集計を見る <span aria-hidden="true">↓</span></a>
@@ -91,10 +97,6 @@
   <div class="shell">
     <section id="live" class="dashboard" aria-labelledby="live-title">
       <header class="dash-head"><div><h2 id="live-title">合併の記録</h2></div>
-        <nav class="segmented" aria-label="集計イベント">
-          <a id="trial-tab" href="/?event=trial#live" aria-current="page">お試し</a>
-          <a id="main-tab" href="/?event=main#live">年越し本番</a>
-        </nav>
       </header>
 
       <div class="event-line">

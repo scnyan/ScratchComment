@@ -35,15 +35,18 @@ h1,h2,h3,h4,p,figure {margin:0}
 .campaign-hero h1 {margin:0 auto 23px;text-align:center;font-size:clamp(2.35rem,7vw,6rem);line-height:1.08;font-weight:880;letter-spacing:-.075em;white-space:nowrap;text-shadow:0 5px 24px #050b23,0 2px 9px #050b23}
 .campaign-hero h1 span {display:inline-block;margin-inline:.025em;color:#d4e4ff;font-size:.86em}
 .showcase {display:grid;grid-template-columns:minmax(270px,.75fr) minmax(0,1.25fr);align-items:end;gap:clamp(14px,4vw,42px)}
-.hero-score {display:grid;align-content:end;gap:12px}
+.hero-score {display:grid;align-content:start;gap:12px;align-self:center}
+.hero-board {display:grid;gap:12px;min-width:0}
+.hero-switch {width:max-content;margin:0 auto 14px}
 .countdown,.hero-total {padding:7px 0}
 .countdown p,.hero-total p {font-size:.93rem;color:#e9efff;font-weight:740}
 .countdown-units {display:flex;gap:clamp(9px,2.1vw,22px);margin-top:6px}
 .countdown-units > div {min-width:0;display:grid;justify-items:center}
 .countdown-units strong,.hero-total strong,.counter {font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.04em;line-height:1.05;color:#fff}
 .countdown-units strong {font-size:clamp(2.18rem,5vw,4.5rem)}
-.countdown-units span {font-size:.78rem;font-weight:720;color:#dfe9ff}
-.hero-total strong {display:inline-block;margin-top:3px;font-size:clamp(2.8rem,6.7vw,5.7rem)}
+.countdown-units > div > span {font-size:.78rem;font-weight:720;color:#dfe9ff}
+.hero-total {text-align:center}
+.hero-total strong {display:inline-block;margin-top:3px;font-size:clamp(3.05rem,7vw,6rem)}
 .hero-total > span {margin-left:8px;color:#e9efff;font-size:.95rem}
 .hero-leaders {position:relative;isolation:isolate;padding:15px 13px 11px;border:1px solid #9bb6ec42;border-radius:25px;background:radial-gradient(ellipse at 50% 7%,#7da2ee40,transparent 65%),linear-gradient(#11204be6,#111832f9 82%);box-shadow:0 18px 38px #060d285b}
 .hero-leaders h2 {text-align:center;font-size:clamp(1.04rem,2.1vw,1.53rem);font-weight:820;letter-spacing:.025em}
@@ -102,8 +105,8 @@ h1,h2,h3,h4,p,figure {margin:0}
 .hero h3 {margin-top:9px;font-size:.91rem}
 .counter-line {display:flex;align-items:baseline;gap:6px;color:#dbe9ff}
 .counter {display:flex;font-size:clamp(3rem,8vw,5.5rem);font-weight:760;line-height:1.03;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
-.digit {display:grid;overflow:hidden}
-.digit b {grid-area:1/1}
+.digit {display:inline-grid;vertical-align:bottom;overflow:hidden}
+.digit b {grid-area:1/1;font:inherit}
 .unit,.stat small {font-size:.76rem;color:var(--muted)}
 .split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .stat {display:grid;gap:4px;background:#202c43;padding:16px;border-radius:22px;min-width:0}.stat-replies {background:#2b2441}
@@ -242,8 +245,8 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 /* Opening: side-by-side studios, moving portrait groups and a final title. */
 .opening-boot body {visibility:hidden}
 .opening-active {overflow:hidden}
-.opening {--sequence:5s;--title-time:1s;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#101729;color:#fff}
-.opening::backdrop {background:#101729}
+.opening {--sequence:5s;--title-time:2s;--page-fade:2s;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#101729;color:#fff}
+.opening::backdrop {background:transparent}
 .opening-stage {position:absolute;inset:0;isolation:isolate;background:#151930}
 .opening-panel {position:absolute;inset:0;width:55%;overflow:hidden;background-size:cover;background-position:center;display:flex;align-items:flex-end;justify-content:center;padding:0 5% 10vh;color:#fff}
 .opening-panel span {position:relative;z-index:1;font-size:clamp(1.35rem,4vw,4rem);font-weight:810;letter-spacing:-.055em;text-shadow:0 2px 16px #020817}
@@ -272,8 +275,10 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 @keyframes ruru-merge {0%{transform:translateX(9vw) scale(1.05)} 13%,31%{transform:none;opacity:1} 61%{transform:translateX(-20vw) scale(1.1) rotate(-5deg);opacity:1} 100%{transform:translateX(-26vw) scale(1.15);opacity:.88}}
 @keyframes opening-flare {0%,48%{opacity:0} 72%,100%{opacity:.15}}
 @keyframes opening-orbit {0%,18%{opacity:0;transform:scale(.81) rotate(-10deg)} 62%{opacity:.45;transform:scale(1) rotate(13deg)} 100%{opacity:.18;transform:scale(1.12) rotate(23deg)}}
-@keyframes opening-darken {0%{opacity:0} 37%,85%{opacity:1} 100%{opacity:.92}}
-@keyframes opening-title {0%,26%{opacity:0} 66%,73%{opacity:1} 100%{opacity:0}}
+@keyframes opening-darken {from{opacity:0} 70%,to{opacity:1}}
+@keyframes opening-title {from{opacity:0} to{opacity:1}}
+.opening.leaving {animation:opening-page-fade var(--page-fade) ease both}
+@keyframes opening-page-fade {from{opacity:1} to{opacity:0}}
 @keyframes opening-progress {to{transform:scaleX(1)}}
 #hours[data-empty="true"] {height:104px}
 #hours[data-empty="true"] .hour-bar::after {content:"";position:absolute;inset:9px 16% 0;border-radius:5px 5px 0 0;background:#34426355}
@@ -288,14 +293,16 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
   .hero-content {padding:26px 13px 21px}
   .campaign-hero h1 {font-size:clamp(2.05rem,9vw,4.4rem);margin-bottom:18px}
   .showcase {grid-template-columns:1fr;gap:10px}
-  .hero-score {grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:7px;align-items:stretch}
+  .hero-score {justify-items:center;text-align:center}
+  .hero-board {gap:8px}
+  .hero-switch {margin-bottom:10px}
   .countdown,.hero-total {padding:4px 0}
   .countdown p,.hero-total p {font-size:.79rem}
   .countdown-units {gap:clamp(5px,1.8vw,11px);margin-top:4px}
   .countdown-units strong {font-size:clamp(1.6rem,7.1vw,2.28rem)}
-  .countdown-units span {font-size:.69rem}
+  .countdown-units > div > span {font-size:.69rem}
   .hero-total {display:block;align-content:center}
-  .hero-total strong {font-size:3rem}
+  .hero-total strong {font-size:3.45rem}
   .hero-total>span {margin-left:4px;font-size:.81rem}
   .hero-leaders {padding:10px 7px 7px;border-radius:17px}
   .podium {gap:5px}

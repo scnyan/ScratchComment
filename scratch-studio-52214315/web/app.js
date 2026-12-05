@@ -29,43 +29,50 @@ function animate(node, frames, options) {
     return null;
 }
 
-function counter(value, direction = 1) {
-    const node = $("counter");
-    const next = number(value);
-    if (next === lastDigits) return;
-    const old = lastDigits.padStart(next.length, " ");
+function slideNumber(node, next, direction = 1) {
+    const current = node.dataset.digits ?? node.textContent;
+    if (next === current) return;
+    const old = current.padStart(next.length," ");
     const fragment = document.createDocumentFragment();
-    for (let i = 0; i < next.length; i++) {
-        const digit = next[i];
+    for (let i=0; i<next.length; i++) {
+        const glyph = next[i];
         const wrap = document.createElement("span");
-        if (digit === ",") {
+        wrap.setAttribute("aria-hidden","true");
+        if (glyph === ",") {
             wrap.className = "separator";
-            wrap.textContent = digit;
-            fragment.append(wrap);
-            continue;
-        }
-        wrap.className = "digit";
-        const top = document.createElement("b");
-        top.textContent = digit;
-        wrap.append(top);
-        const before = old[old.length - next.length + i];
-        if (before !== digit) {
-            const distance = direction < 0 ? -92 : 92;
-            const previous = document.createElement("b");
-            previous.textContent = before !== "," ? before : "";
-            wrap.append(previous);
-            const delay = (next.length - 1 - i) * 39;
-            animate(top, [{transform: `translateY(${distance}%)`, opacity:.25}, {transform:"none",opacity:1}],
-                {duration:410,delay,easing,fill:"both"});
-            const motion = animate(previous, [{transform:"none",opacity:1},
-                {transform:`translateY(${-distance}%)`,opacity:.25}], {duration:360,delay,easing,fill:"both"});
-            if (motion) motion.onfinish = () => previous.remove();
-            else previous.remove();
+            wrap.textContent = glyph;
+        } else {
+            wrap.className = "digit";
+            const incoming = document.createElement("b");
+            incoming.textContent = glyph;
+            wrap.append(incoming);
+            const before = old[old.length-next.length+i];
+            if (before !== glyph && !reduced.matches) {
+                const distance = direction < 0 ? -100 : 100;
+                const outgoing = document.createElement("b");
+                outgoing.textContent = before === "," ? "" : before;
+                wrap.append(outgoing);
+                const duration = 310;
+                animate(incoming,[{transform:"translateY("+distance+"%)"},{transform:"translateY(0)"}],
+                    {duration,easing,fill:"both"});
+                const motion = animate(outgoing,[{transform:"translateY(0)"},{transform:"translateY("+(-distance)+"%)"}],
+                    {duration,easing,fill:"both"});
+                if (motion) motion.onfinish = ()=>outgoing.remove();
+                else outgoing.remove();
+            }
         }
         fragment.append(wrap);
     }
+    node.dataset.digits = next;
+    node.setAttribute("role","img");
     node.replaceChildren(fragment);
-    node.setAttribute("aria-label", next + "件");
+}
+
+function counter(value, direction = 1) {
+    const node = $("counter");
+    const next = number(value);
+    slideNumber(node,next,direction);
+    node.setAttribute("aria-label",next+"件");
     lastDigits = next;
 }
 
@@ -436,12 +443,8 @@ function updateCountdown(now = Date.now()) {
         for (const [index, key] of ["days","hours","minutes","seconds"].entries()) {
             const label = String(values[index]).padStart(2, "0");
             const digit = timer[key];
-            if (digit.textContent !== label) {
-                digit.textContent = label;
-                for (const prior of digit.getAnimations?.() ?? []) prior.cancel();
-                animate(digit, [{opacity:.55,transform:"translateY(2px)"},{opacity:1,transform:"none"}],
-                    {duration:145,easing});
-            }
+            slideNumber(digit,label,-1);
+            digit.setAttribute("aria-label",label);
         }
     }
     const crossedStart = previousUpcoming === true && !upcoming;
@@ -468,11 +471,9 @@ const podiumRows = podiumPlaces.map(place => ({
 function paintShowcase(data) {
     const total = $("hero-total");
     const next = data ? number(data.total) : "–";
-    if (next !== total.textContent) {
-        total.textContent = next;
-        total.setAttribute("aria-label", data ? "コメント合計 " + next + "件" : "コメント合計、集計前");
-        animate(total,[{opacity:.5,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:160,easing});
-    }
+    const previous = Number((total.dataset.digits ?? "").replaceAll(",",""));
+    slideNumber(total,next,data && data.total<previous ? -1 : 1);
+    total.setAttribute("aria-label",data ? "コメント合計 " + next + "件" : "コメント合計、集計前");
 
     for (const [index,row] of podiumRows.entries()) {
         const entry = data?.posts[index];
@@ -495,7 +496,10 @@ function paintShowcase(data) {
         }
         row.name.textContent = entry?.name ?? "–";
         row.name.title = entry?.name ?? "";
-        row.count.textContent = entry ? number(entry.count) : "–";
+        const count = entry ? number(entry.count) : "–";
+        const previousCount = Number((row.count.dataset.digits ?? "").replaceAll(",",""));
+        slideNumber(row.count,count,entry && entry.count<previousCount ? -1 : 1);
+        row.count.setAttribute("aria-label",entry ? count : "集計前");
         row.rank.textContent = entry?.rank ?? index+1;
     }
 }
@@ -541,6 +545,7 @@ function render() {
     if (!active) {
         $("counter").replaceChildren(document.createTextNode("—"));
         lastDigits = "";
+        delete $("counter").dataset.digits;
         $("counter").setAttribute("aria-label", "集計サーバーに接続中");
         $("roots").textContent = "—";
         $("replies").textContent = "—";
@@ -556,6 +561,7 @@ function render() {
         $("counter").textContent = "–";
         $("counter").setAttribute("aria-label","集計前");
         lastDigits = "";
+        delete $("counter").dataset.digits;
     } else {
         counter(active.total, active.total >= Number(lastDigits.replaceAll(",","")) ? 1 : -1);
     }

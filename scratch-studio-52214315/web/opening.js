@@ -6,9 +6,10 @@
     const canvas = document.getElementById("opening-canvas");
     const context = canvas.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const visitKey = "akuma-opening-v10";
+    const visitKey = "akuma-opening-v11";
     const duration = 5000;
-    const titleStart = 4000;
+    const titleStart = 3000;
+    const fadeDuration = 2000;
     const tileSize = 52;
     const perSheet = 36;
     let roster, scene, frame, finishTimer, titleTimer;
@@ -156,7 +157,7 @@
         clearTimeout(finishTimer);
         clearTimeout(titleTimer);
         cancelAnimationFrame(frame);
-        opening.classList.remove("playing","show-title");
+        opening.classList.remove("playing","show-title","leaving");
         if (opening.open) opening.close();
         document.documentElement.classList.remove("opening-boot","opening-active");
         context?.clearRect(0,0,canvas.width,canvas.height);
@@ -177,6 +178,8 @@
         document.documentElement.classList.remove("opening-boot");
         let groups = [];
         loadCast().then(value=>{ groups=value; });
+        const mainImages = document.querySelectorAll(".campaign-artwork img");
+        const mainReady = Promise.allSettled(Array.from(mainImages,image=>image.decode()));
         opening.classList.add("playing");
         const start = performance.now();
         function tick(now) {
@@ -186,7 +189,13 @@
         }
         frame=requestAnimationFrame(tick);
         titleTimer=setTimeout(()=>opening.classList.add("show-title"),titleStart);
-        finishTimer=setTimeout(stop,duration);
+        finishTimer=setTimeout(async () => {
+            cancelAnimationFrame(frame);
+            await mainReady;
+            if (id!==run) return;
+            opening.classList.add("leaving");
+            finishTimer=setTimeout(stop,fadeDuration);
+        },duration);
     }
 
     opening.addEventListener("cancel",event=>{event.preventDefault();stop();});
