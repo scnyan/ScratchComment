@@ -2,17 +2,17 @@
 
 (() => {
     const opening = document.getElementById("opening");
-    const stage = opening.querySelector(".opening-stage");
-    const skip = document.getElementById("skip-intro");
     const replay = document.getElementById("replay-intro");
     const canvas = document.getElementById("opening-canvas");
     const context = canvas.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const visitKey = "akuma-opening-v4";
-    const duration = 14200;
+    const visitKey = "akuma-opening-v5";
+    const duration = 12800;
     const tileSize = 52;
     const perSheet = 36;
     let roster, scene, frame, finishTimer;
+    let circularSheets = new WeakMap();
+    let finalFrame = false;
     let run = 0;
 
     function loadCast() {
@@ -23,6 +23,8 @@
             count: counts[group],
             sheets: Array.from({length: Math.ceil(counts[group] / perSheet)}, (_, index) => {
                 const image = new Image();
+                image.decoding = "async";
+                image.fetchPriority = index === 0 ? "high" : "auto";
                 image.src = "/media/" + group + "-weekly-" + index + ".webp";
                 return image;
             }),
@@ -74,11 +76,37 @@
             })))};
     }
 
+    function circularSheet(sheet, side) {
+        const cached = circularSheets.get(sheet);
+        if (cached) return cached;
+        const atlas = document.createElement("canvas");
+        atlas.width = atlas.height = tileSize*6;
+        const brush = atlas.getContext("2d");
+        brush.lineWidth = 2;
+        brush.strokeStyle = side===0 ? "#c2ddff" : "#f1d6ff";
+        for (let tile=0; tile<perSheet; tile++) {
+            const x = tile%6*tileSize;
+            const y = Math.floor(tile/6)*tileSize;
+            const radius = tileSize/2-1;
+            brush.save();
+            brush.beginPath();
+            brush.arc(x+tileSize/2,y+tileSize/2,radius,0,2*Math.PI);
+            brush.clip();
+            brush.drawImage(sheet,x,y,tileSize,tileSize,x,y,tileSize,tileSize);
+            brush.restore();
+            brush.stroke();
+        }
+        circularSheets.set(sheet,atlas);
+        return atlas;
+    }
+
     function render(groups,progress) {
         const width = opening.clientWidth;
         const height = opening.clientHeight;
         const ratio = Math.min(devicePixelRatio,1.5);
         const w = Math.round(width*ratio), h = Math.round(height*ratio);
+        if (finalFrame && scene?.groups===groups && scene.width===width && scene.height===height
+            && canvas.width===w && canvas.height===h) return;
         if (canvas.width!==w || canvas.height!==h) {
             canvas.width=w;
             canvas.height=h;
@@ -89,7 +117,6 @@
         context.clearRect(0,0,width,height);
         const zoom = lerp(2.95,1,smooth(progress/.73));
         const blend = smooth((progress-.07)/.82);
-        stage.style.setProperty("--cover-zoom",lerp(1.56,1,smooth(progress/.74)));
         const {centerX,centerY,step} = scene;
         const radius = step*.435*zoom;
         for (const {sheet,tile,side,index,from,to} of scene.portraits) {
@@ -99,6 +126,12 @@
             const x = centerX+(lerp(from.x,to.x,blend)-centerX)*zoom;
             const y = centerY+(lerp(from.y,to.y,blend)-centerY+sign*arc)*zoom;
             if (x+radius<0 || x-radius>width || y+radius<0 || y-radius>height) continue;
+            if (radius*2<=tileSize) {
+                const size = (radius*2)*tileSize/(tileSize-2);
+                context.drawImage(circularSheet(sheet,side),tile%6*tileSize,Math.floor(tile/6)*tileSize,
+                                  tileSize,tileSize,x-size/2,y-size/2,size,size);
+                continue;
+            }
             context.save();
             context.beginPath();
             context.arc(x,y,radius,0,2*Math.PI);
@@ -112,6 +145,7 @@
             context.lineWidth = Math.min(2,Math.max(.65,radius*.075));
             context.stroke();
         }
+        finalFrame = progress>=.89 && groups.length>0 && groups.every(group=>group.sheets.every(sheet=>sheet.complete));
     }
 
     function stop() {
@@ -123,6 +157,8 @@
         document.documentElement.classList.remove("opening-boot","opening-active");
         context?.clearRect(0,0,canvas.width,canvas.height);
         scene = undefined;
+        circularSheets = new WeakMap();
+        finalFrame = false;
     }
 
     async function play() {
@@ -137,7 +173,7 @@
         document.documentElement.classList.remove("opening-boot");
         const assets = loadCast();
         const prepared = assets.then(async groups => {
-            await Promise.allSettled(groups.flatMap(group=>group.sheets.map(image=>image.decode())));
+            await Promise.allSettled(groups.map(group=>group.sheets[0]?.decode()));
             return groups;
         });
         let groups = await Promise.race([prepared,new Promise(resolve=>setTimeout(()=>resolve([]),1450))]);
@@ -154,7 +190,6 @@
         finishTimer=setTimeout(stop,duration);
     }
 
-    skip.addEventListener("click",stop);
     opening.addEventListener("cancel",event=>{event.preventDefault();stop();});
     replay.addEventListener("click",play);
     function motionChanged() {

@@ -6,17 +6,17 @@
 <meta name="theme-color" content="#f7f8fc">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
 <title>悪魔合体｜過疎スタ × るる談所</title>
-<link rel="stylesheet" href="/style.css?v=focus4">
+<link rel="stylesheet" href="/style.css?v=flow5">
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v4") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v5") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       setTimeout(() => document.documentElement.classList.remove("opening-boot"), 1500);
     }
   } catch {}
 </script>
 <script defer src="/app.js?v=focus4"></script>
-<script defer src="/opening.js?v=focus4"></script>
+<script defer src="/opening.js?v=flow5"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -156,10 +156,9 @@
     <div class="opening-orbit"><i></i><i></i><i></i></div>
     <div class="opening-flare"></div>
     <canvas id="opening-canvas"></canvas>
-    <div class="opening-wordmark"><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
+    <div class="opening-wordmark"><span class="opening-mark"><i></i><i></i></span><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
     <div class="opening-progress"></div>
   </div>
-  <button class="opening-skip" type="button" id="skip-intro" autofocus>スキップ <span aria-hidden="true">↗</span></button>
 </dialog>
 <div id="comment-balloons" class="comment-balloons" aria-hidden="true" inert></div>
 </body>
