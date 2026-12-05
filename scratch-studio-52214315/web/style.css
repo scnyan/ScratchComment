@@ -243,16 +243,16 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 
 
 /* Opening: side-by-side studios, moving portrait groups and a final title. */
-.opening-boot body {visibility:hidden}
 .opening-active {overflow:hidden}
-.opening {--sequence:5s;--title-time:2s;--page-fade:2s;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#101729;color:#fff}
+.opening {--sequence:5s;--title-time:2s;--page-fade:2s;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#000;color:#fff}
 .opening::backdrop {background:transparent}
-.opening-stage {position:absolute;inset:0;isolation:isolate;background:#151930}
+.opening-stage {position:absolute;inset:0;isolation:isolate;background:#151930;visibility:hidden}
+.opening.playing .opening-stage {visibility:visible}
 .opening-panel {position:absolute;inset:0;width:55%;overflow:hidden;background-size:cover;background-position:center;display:flex;align-items:flex-end;justify-content:center;padding:0 5% 10vh;color:#fff}
 .opening-panel span {position:relative;z-index:1;font-size:clamp(1.35rem,4vw,4rem);font-weight:810;letter-spacing:-.055em;text-shadow:0 2px 16px #020817}
 .opening-panel::before {position:absolute;inset:0;content:"";background:linear-gradient(transparent 53%,#070a1670)}
-.opening-kaso {background-image:url("/media/kaso-studio.webp?v=2");clip-path:polygon(0 0,100% 0,82% 100%,0 100%);background-color:#2360b4;transform-origin:100% 50%}
-.opening-ruru {left:auto;right:0;background-image:url("/media/ruru-studio.webp?v=2");clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);background-color:#674093;transform-origin:0 50%}
+.opening-kaso {clip-path:polygon(0 0,100% 0,82% 100%,0 100%);background-color:#2360b4;transform-origin:100% 50%}
+.opening-ruru {left:auto;right:0;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);background-color:#674093;transform-origin:0 50%}
 .opening-flare {position:absolute;inset:0;background:radial-gradient(ellipse at center,#eaf3ff 9%,#d9dcff 42%,#9db4f4 75%,#675c9c);opacity:0}
 .opening-orbit {position:absolute;inset:0;display:grid;place-items:center;opacity:0}
 .opening-orbit i {grid-area:1/1;width:min(81vw,112vh);height:min(39vw,64vh);border-radius:50%;border:1px solid #e8e4ffbb;box-shadow:0 0 18px #b5ccff83;transform:rotate(-22deg)}
@@ -331,5 +331,4 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .opening-boot body {visibility:visible}
 }

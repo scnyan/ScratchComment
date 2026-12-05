@@ -6,7 +6,7 @@
     const canvas = document.getElementById("opening-canvas");
     const context = canvas.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const visitKey = "akuma-opening-v11";
+    const visitKey = "akuma-opening-v12";
     const duration = 5000;
     const titleStart = 3000;
     const fadeDuration = 2000;
@@ -166,7 +166,7 @@
         finalFrame = false;
     }
 
-    function play() {
+    async function play() {
         if (opening.open || motion.matches || !context || typeof opening.showModal!=="function") {
             document.documentElement.classList.remove("opening-boot");
             return;
@@ -176,11 +176,25 @@
         opening.showModal();
         document.documentElement.classList.add("opening-active");
         document.documentElement.classList.remove("opening-boot");
-        let groups = [];
-        loadCast().then(value=>{ groups=value; });
-        const mainImages = document.querySelectorAll(".campaign-artwork img");
-        const mainReady = Promise.allSettled(Array.from(mainImages,image=>image.decode()));
+
+        const covers = Array.from(opening.querySelectorAll("[data-cover]"),panel=>{
+            const image = new Image();
+            image.src = panel.dataset.cover;
+            panel.style.backgroundImage = 'url("' + image.src + '")';
+            return image;
+        });
+        const mainImages = Array.from(document.querySelectorAll(".campaign-artwork img"));
+        const logo = opening.querySelector(".opening-titlecard img");
+        const mainReady = Promise.allSettled(mainImages.map(image=>image.decode()));
+        const backdropReady = Promise.allSettled([...covers,logo].map(image=>image.decode()));
+        const groups = await loadCast();
+        await Promise.all([
+            backdropReady,
+            Promise.allSettled(groups.flatMap(group=>group.sheets).map(image=>image.decode())),
+        ]);
+        if (id!==run) return;
         opening.classList.add("playing");
+        if (groups.length) render(groups,0);
         const start = performance.now();
         function tick(now) {
             if (id!==run) return;

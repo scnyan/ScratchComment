@@ -6,10 +6,13 @@
 <meta name="theme-color" content="#101933">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し合併と年越し本番の企画案内・コメント集計。">
 <title>過疎スタ × るる談｜悪魔合体</title>
-<link rel="stylesheet" href="/style.css?v=roll11">
+<style>
+  html.opening-boot { background: #000; }
+  html.opening-boot body { visibility: hidden; }
+</style>
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v11") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v12") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       for (const group of ["kaso", "ruru"]) {
         const link = document.createElement("link");
@@ -18,12 +21,12 @@
         link.href = "/media/" + group + "-weekly-0.webp";
         document.head.append(link);
       }
-      setTimeout(() => document.documentElement.classList.remove("opening-boot"), 1500);
     }
   } catch {}
 </script>
+<link rel="stylesheet" href="/style.css?v=black12">
 <script defer src="/app.js?v=roll11"></script>
-<script defer src="/opening.js?v=roll11"></script>
+<script defer src="/opening.js?v=black12" onerror="document.documentElement.classList.remove('opening-boot')"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -188,8 +191,8 @@
 </main>
 <dialog id="opening" class="opening" aria-label="悪魔合体のオープニング">
   <div class="opening-stage" aria-hidden="true">
-    <div class="opening-panel opening-kaso"><span>過疎スタ</span></div>
-    <div class="opening-panel opening-ruru"><span>るる談所</span></div>
+    <div class="opening-panel opening-kaso" data-cover="/media/kaso-studio.webp?v=2"><span>過疎スタ</span></div>
+    <div class="opening-panel opening-ruru" data-cover="/media/ruru-studio.webp?v=2"><span>るる談所</span></div>
     <div class="opening-orbit"><i></i><i></i><i></i></div>
     <div class="opening-flare"></div>
     <canvas id="opening-canvas"></canvas>
