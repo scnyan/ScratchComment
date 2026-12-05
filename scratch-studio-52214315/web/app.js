@@ -142,7 +142,7 @@ function rangeLabel(hour) {
     return hourLabel(hour) + "–" + hourLabel(hour+1);
 }
 
-function chartFor(day, partial) {
+function chartFor(day, partial, waiting = false) {
     const hours = day.hours;
     const max = Math.max(...hours);
     const peak = hours.indexOf(max);
@@ -150,13 +150,14 @@ function chartFor(day, partial) {
     const hasDetail = Array.isArray(day.quarters) && day.quarters.length >= hours.length * 4;
     const rootCounts = hasDetail ? hours.map((_, index) => day.quarters.slice(index*4,index*4+4)
         .reduce((total,bucket)=>total+bucket[0],0)) : hours;
-    const signature = JSON.stringify([day.date, hours, rootCounts, hasDetail, hour, partial, startMinutes]);
+    const signature = JSON.stringify([day.date, hours, rootCounts, hasDetail, hour, partial, waiting, startMinutes]);
     if (chartSignature === signature) return;
     chartSignature = signature;
 
     chart.dataset.empty = String(max === 0);
+    chart.dataset.waiting = String(waiting || partial);
     $("peak").textContent = max > 0 ? "最多 " + rangeLabel(peak) + " · " + number(max) + "件"
-        : partial ? "時間帯を集計中" : "投稿はまだありません";
+        : waiting ? "開始前 · 60分ごとの集計枠" : partial ? "時間帯を集計中" : "投稿はまだありません";
     $("chart-legend").hidden = !hasDetail;
     const limit = Math.max(1,max)/.82;
     for (const [index, {bar, segments, amount}] of hourBars.entries()) {
@@ -167,16 +168,16 @@ function chartFor(day, partial) {
         bar.setAttribute("aria-pressed",String(index===hour));
         bar.setAttribute("aria-label",rangeLabel(index) + "、" + number(count) + "件");
         bar.style.setProperty("--total-height",100*count/limit+"%");
-        amount.textContent = number(count);
-        amount.hidden = count === 0 && index !== hour;
+        amount.textContent = (waiting || partial) && count === 0 ? "–" : number(count);
         [roots,replies].forEach((part,segment)=>segments[segment].style.setProperty("--height",100*part/limit+"%"));
         const cells = [number(count),hasDetail ? number(roots) : "—",hasDetail ? number(replies) : "—"];
         hourRows[index].forEach((cell,col)=>cell.textContent=cells[col]);
     }
 
     $("hour-title").textContent = rangeLabel(hour);
-    $("hour-summary").textContent = "合計 " + number(hours[hour]) + "件" + (hasDetail
-        ? " ・ 親コメント " + number(rootCounts[hour]) + "件 ・ 返信 " + number(hours[hour]-rootCounts[hour]) + "件" : "");
+    $("hour-summary").textContent = waiting ? "この時間の集計はまだ始まっていません。"
+        : "合計 " + number(hours[hour]) + "件" + (hasDetail
+            ? " ・ 親コメント " + number(rootCounts[hour]) + "件 ・ 返信 " + number(hours[hour]-rootCounts[hour]) + "件" : "");
     $("hour-prev").disabled = hour === 0;
     $("hour-next").disabled = hour === eventHours - 1;
 }
@@ -536,7 +537,7 @@ function render() {
     state.dataset.mode = waiting ? "waiting" : label === "ライブ集計中" || report.finished ? "live" : "loading";
     state.lastElementChild.textContent = label;
     $("rank-date").textContent = waiting ? "まだ順位はありません" : range;
-    $("shown-date").textContent = "日本時間";
+    $("shown-date").textContent = "60分ごと · 日本時間";
     if (!active) {
         $("counter").replaceChildren(document.createTextNode("—"));
         lastDigits = "";
@@ -560,7 +561,7 @@ function render() {
     }
     $("roots").textContent = waiting ? "–" : number(active.roots);
     $("replies").textContent = waiting ? "–" : number(active.replies);
-    chartFor(active, partial);
+    chartFor(active, partial, waiting);
     paintRanking($("post-rank"), active.posts, partial, shown !== marker);
     paintRanking($("reply-rank"), active.received, partial, shown !== marker);
     $("coverage").textContent = "公開コメントを集計。返信は開始前8日間から終了までに作られたスレッドが対象です。"

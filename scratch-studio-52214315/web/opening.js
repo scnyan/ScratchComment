@@ -6,12 +6,12 @@
     const canvas = document.getElementById("opening-canvas");
     const context = canvas.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const visitKey = "akuma-opening-v9";
-    const duration = 7000;
-    const titleDuration = 1300;
+    const visitKey = "akuma-opening-v10";
+    const duration = 5000;
+    const titleStart = 4000;
     const tileSize = 52;
     const perSheet = 36;
-    let roster, scene, frame, finishTimer;
+    let roster, scene, frame, finishTimer, titleTimer;
     let circularSheets = new WeakMap();
     let finalFrame = false;
     let run = 0;
@@ -154,6 +154,7 @@
     function stop() {
         run++;
         clearTimeout(finishTimer);
+        clearTimeout(titleTimer);
         cancelAnimationFrame(frame);
         opening.classList.remove("playing","show-title");
         if (opening.open) opening.close();
@@ -184,11 +185,8 @@
             frame=requestAnimationFrame(tick);
         }
         frame=requestAnimationFrame(tick);
-        finishTimer=setTimeout(() => {
-            cancelAnimationFrame(frame);
-            opening.classList.add("show-title");
-            finishTimer=setTimeout(stop,titleDuration);
-        },duration);
+        titleTimer=setTimeout(()=>opening.classList.add("show-title"),titleStart);
+        finishTimer=setTimeout(stop,duration);
     }
 
     opening.addEventListener("cancel",event=>{event.preventDefault();stop();});

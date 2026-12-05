@@ -37,14 +37,14 @@ h1,h2,h3,h4,p,figure {margin:0}
 .showcase {display:grid;grid-template-columns:minmax(270px,.75fr) minmax(0,1.25fr);align-items:end;gap:clamp(14px,4vw,42px)}
 .hero-score {display:grid;align-content:end;gap:12px}
 .countdown,.hero-total {padding:7px 0}
-.countdown p,.hero-total p {font-size:.79rem;color:#354567;font-weight:720}
+.countdown p,.hero-total p {font-size:.93rem;color:#e9efff;font-weight:740}
 .countdown-units {display:flex;gap:clamp(9px,2.1vw,22px);margin-top:6px}
 .countdown-units > div {min-width:0;display:grid;justify-items:center}
-.countdown-units strong,.hero-total strong,.counter {font-family:"Avenir Next Condensed","Arial Narrow",Bahnschrift,Impact,sans-serif;font-variant-numeric:tabular-nums;font-weight:750;letter-spacing:-.035em;line-height:1.03}
+.countdown-units strong,.hero-total strong,.counter {font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.04em;line-height:1.05;color:#fff}
 .countdown-units strong {font-size:clamp(2.18rem,5vw,4.5rem)}
-.countdown-units span {font-size:.69rem;font-weight:700;color:#e0e9ff}
+.countdown-units span {font-size:.78rem;font-weight:720;color:#dfe9ff}
 .hero-total strong {display:inline-block;margin-top:3px;font-size:clamp(2.8rem,6.7vw,5.7rem)}
-.hero-total > span {margin-left:8px;color:#dfebff;font-size:.85rem}
+.hero-total > span {margin-left:8px;color:#e9efff;font-size:.95rem}
 .hero-leaders {position:relative;isolation:isolate;padding:15px 13px 11px;border:1px solid #9bb6ec42;border-radius:25px;background:radial-gradient(ellipse at 50% 7%,#7da2ee40,transparent 65%),linear-gradient(#11204be6,#111832f9 82%);box-shadow:0 18px 38px #060d285b}
 .hero-leaders h2 {text-align:center;font-size:clamp(1.04rem,2.1vw,1.53rem);font-weight:820;letter-spacing:.025em}
 .podium {position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:9px;list-style:none;margin:10px 0 0;padding:0 0 5px}
@@ -69,9 +69,11 @@ h1,h2,h3,h4,p,figure {margin:0}
 .podium-rank {position:relative;padding:0 .14em;color:var(--gloss);font-size:clamp(1.17rem,4.5vw,2.55rem);font-weight:910;line-height:1;text-shadow:0 3px 5px var(--lower)}
 .place-1 .podium-rank {font-size:clamp(1.55rem,6vw,3.4rem)}
 .hero-actions {display:flex;justify-content:center;align-items:center;gap:10px;margin-top:17px}
-.primary-link,.replay {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;border-radius:999px;font-size:.84rem;font-weight:730}
+.primary-link,.chart-link,.replay {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;border-radius:999px;font-size:.84rem;font-weight:730}
 .primary-link {padding:0 16px;background:#e1ebff;color:#183c83}
 .primary-link:hover {background:#fff}
+.chart-link {padding:0 12px;background:#273653;color:#f1f5ff}
+.chart-link:hover {background:#354972}
 .replay {width:43px;border:1px solid #b8cbfa55;background:#142143d9;color:#e9f0ff}
 .replay:hover {background:#30416e}
 #live,.studios {margin-top:46px}
@@ -240,7 +242,7 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 /* Opening: side-by-side studios, moving portrait groups and a final title. */
 .opening-boot body {visibility:hidden}
 .opening-active {overflow:hidden}
-.opening {--sequence:7s;--title-time:1.3s;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#101729;color:#fff}
+.opening {--sequence:5s;--title-time:1s;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#101729;color:#fff}
 .opening::backdrop {background:#101729}
 .opening-stage {position:absolute;inset:0;isolation:isolate;background:#151930}
 .opening-panel {position:absolute;inset:0;width:55%;overflow:hidden;background-size:cover;background-position:center;display:flex;align-items:flex-end;justify-content:center;padding:0 5% 10vh;color:#fff}
@@ -254,24 +256,30 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
 .opening-orbit i:nth-child(2) {transform:rotate(22deg);border-color:#efd1ffcc}
 .opening-orbit i:nth-child(3) {transform:rotate(5deg) scale(.85);border-style:dashed}
 #opening-canvas {position:absolute;inset:0;width:100%;height:100%}
-.opening-titlecard {position:absolute;z-index:3;inset:0;display:none;place-items:center;background:#000}
+.opening-black,.opening-titlecard {position:absolute;inset:0;pointer-events:none}
+.opening-black {z-index:2;background:#000;opacity:0}
+.opening-titlecard {z-index:3;display:grid;place-items:center}
 .opening-titlecard img {display:block;width:min(100%,1200px);height:auto;max-height:100%;object-fit:contain;opacity:0}
 .opening-progress {position:absolute;bottom:0;left:0;width:100%;height:3px;background:#e7f0ff;transform:scaleX(0);transform-origin:0 50%;opacity:.8}
 .opening.playing .opening-kaso {animation:kaso-merge var(--sequence) var(--ease) both}
 .opening.playing .opening-ruru {animation:ruru-merge var(--sequence) var(--ease) both}
 .opening.playing .opening-flare {animation:opening-flare var(--sequence) var(--ease) both}
 .opening.playing .opening-orbit {animation:opening-orbit var(--sequence) var(--ease) both}
-.opening.show-title .opening-titlecard {display:grid}
+.opening.show-title .opening-black {animation:opening-darken var(--title-time) ease both}
 .opening.show-title .opening-titlecard img {animation:opening-title var(--title-time) ease-out both}
 .opening.playing .opening-progress {animation:opening-progress var(--sequence) linear both}
 @keyframes kaso-merge {0%{transform:translateX(-9vw) scale(1.05)} 13%,31%{transform:none;opacity:1} 61%{transform:translateX(20vw) scale(1.1) rotate(5deg);opacity:1} 100%{transform:translateX(26vw) scale(1.15);opacity:.88}}
 @keyframes ruru-merge {0%{transform:translateX(9vw) scale(1.05)} 13%,31%{transform:none;opacity:1} 61%{transform:translateX(-20vw) scale(1.1) rotate(-5deg);opacity:1} 100%{transform:translateX(-26vw) scale(1.15);opacity:.88}}
 @keyframes opening-flare {0%,48%{opacity:0} 72%,100%{opacity:.15}}
 @keyframes opening-orbit {0%,18%{opacity:0;transform:scale(.81) rotate(-10deg)} 62%{opacity:.45;transform:scale(1) rotate(13deg)} 100%{opacity:.18;transform:scale(1.12) rotate(23deg)}}
-@keyframes opening-title {0%,9%{opacity:0} 73%,100%{opacity:1}}
+@keyframes opening-darken {0%{opacity:0} 37%,85%{opacity:1} 100%{opacity:.92}}
+@keyframes opening-title {0%,26%{opacity:0} 66%,73%{opacity:1} 100%{opacity:0}}
 @keyframes opening-progress {to{transform:scaleX(1)}}
-#hours[data-empty="true"] {height:78px}
-#hours[data-empty="true"] .hour-bar::after {content:"";height:2px;margin:0 4px;background:#9fb3d9;border-radius:2px}
+#hours[data-empty="true"] {height:104px}
+#hours[data-empty="true"] .hour-bar::after {content:"";position:absolute;inset:9px 16% 0;border-radius:5px 5px 0 0;background:#34426355}
+#hours[data-empty="true"] .hour-bar[aria-pressed="true"]::after {background:#4b639085}
+#hours[data-empty="true"] .hour-value {bottom:10px;z-index:1}
+#hours[data-waiting="true"] .hour-value {color:#d2dcef}
 .rank-select {display:none}
 .rank-select button {background:none;border:0;border-radius:999px;padding:8px 14px;min-height:40px;color:#b9cae7;font-size:.82rem;font-weight:690}
 .rank-select button[aria-pressed="true"] {color:#e7edff;background:#31456d}
@@ -282,13 +290,13 @@ footer {color:var(--muted);padding:17px 0;font-size:.73rem;display:flex;justify-
   .showcase {grid-template-columns:1fr;gap:10px}
   .hero-score {grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:7px;align-items:stretch}
   .countdown,.hero-total {padding:4px 0}
-  .countdown p,.hero-total p {font-size:.68rem}
-  .countdown-units {gap:clamp(8px,2.4vw,13px);margin-top:4px}
-  .countdown-units strong {font-size:clamp(1.25rem,6.4vw,2rem)}
-  .countdown-units span {font-size:.56rem}
+  .countdown p,.hero-total p {font-size:.79rem}
+  .countdown-units {gap:clamp(5px,1.8vw,11px);margin-top:4px}
+  .countdown-units strong {font-size:clamp(1.6rem,7.1vw,2.28rem)}
+  .countdown-units span {font-size:.69rem}
   .hero-total {display:block;align-content:center}
-  .hero-total strong {font-size:2.5rem}
-  .hero-total>span {margin-left:4px;font-size:.66rem}
+  .hero-total strong {font-size:3rem}
+  .hero-total>span {margin-left:4px;font-size:.81rem}
   .hero-leaders {padding:10px 7px 7px;border-radius:17px}
   .podium {gap:5px}
   .podium-place {--step:47px}

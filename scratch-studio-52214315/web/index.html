@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#101933">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し合併と年越し本番の企画案内・コメント集計。">
 <title>過疎スタ × るる談｜悪魔合体</title>
-<link rel="stylesheet" href="/style.css?v=night9">
+<link rel="stylesheet" href="/style.css?v=readable10">
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v9") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v10") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       for (const group of ["kaso", "ruru"]) {
         const link = document.createElement("link");
@@ -22,8 +22,8 @@
     }
   } catch {}
 </script>
-<script defer src="/app.js?v=night9"></script>
-<script defer src="/opening.js?v=night9"></script>
+<script defer src="/app.js?v=readable10"></script>
+<script defer src="/opening.js?v=readable10"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -83,6 +83,7 @@
       </div>
       <div class="hero-actions">
         <a class="primary-link" id="hero-action" href="#live">集計を見る <span aria-hidden="true">↓</span></a>
+        <a class="chart-link" href="#activity">時間帯別グラフ <span aria-hidden="true">↓</span></a>
         <button class="replay" id="replay-intro" type="button" title="オープニングを再生" aria-label="オープニングを再生"><span aria-hidden="true">▶</span></button>
       </div>
     </div>
@@ -118,25 +119,8 @@
             <div class="stat stat-replies"><span><i></i>返信</span><div><strong id="replies">—</strong><small>件</small></div></div>
           </div>
         </section>
-        <section class="rankings" id="rankings" aria-labelledby="rank-title">
-          <header class="section-head"><h3 id="rank-title">ユーザーランキング</h3><span id="rank-date"></span></header>
-          <div class="rank-select" role="group" aria-label="表示するランキング">
-            <button type="button" data-rank="posts" aria-controls="post-panel" aria-pressed="true">投稿数</button>
-            <button type="button" data-rank="received" aria-controls="reply-panel" aria-pressed="false">返信獲得数</button>
-          </div>
-          <div class="ranks" id="rank-panels" data-view="posts">
-            <article class="rank-panel activity" id="post-panel">
-              <div class="panel-head"><span class="symbol" aria-hidden="true">↗</span><div><h4>投稿した数</h4><p>親コメントと返信の送信数</p></div></div>
-              <div id="post-rank" class="rank-grid" tabindex="0" role="region" aria-label="投稿ランキング"></div>
-            </article>
-            <article class="rank-panel incoming" id="reply-panel">
-              <div class="panel-head"><span class="symbol" aria-hidden="true">↶</span><div><h4>返信をもらった数</h4><p>受け取った返信の件数</p></div></div>
-              <div id="reply-rank" class="rank-grid" tabindex="0" role="region" aria-label="返信獲得ランキング"></div>
-            </article>
-          </div>
-        </section>
         <section class="activity-section" id="activity" aria-labelledby="activity-title">
-          <header class="section-head"><h3 id="activity-title">時間帯別の投稿</h3><span id="shown-date"></span></header>
+          <header class="section-head"><h3 id="activity-title">時間帯別の投稿</h3><span id="shown-date">60分ごと · 日本時間</span></header>
           <div class="chart-card">
             <div class="chart-head"><p id="peak">時間帯を集計中</p><div class="legend" id="chart-legend"><span>親コメント</span><span>返信</span></div></div>
             <div class="chart-scroll">
@@ -154,6 +138,23 @@
             <details class="hour-table"><summary>全時間帯の件数を見る</summary>
               <table><thead><tr><th scope="col">時間帯</th><th scope="col">合計</th><th scope="col">親コメント</th><th scope="col">返信</th></tr></thead><tbody id="hours-body"></tbody></table>
             </details>
+          </div>
+        </section>
+        <section class="rankings" id="rankings" aria-labelledby="rank-title">
+          <header class="section-head"><h3 id="rank-title">ユーザーランキング</h3><span id="rank-date"></span></header>
+          <div class="rank-select" role="group" aria-label="表示するランキング">
+            <button type="button" data-rank="posts" aria-controls="post-panel" aria-pressed="true">投稿数</button>
+            <button type="button" data-rank="received" aria-controls="reply-panel" aria-pressed="false">返信獲得数</button>
+          </div>
+          <div class="ranks" id="rank-panels" data-view="posts">
+            <article class="rank-panel activity" id="post-panel">
+              <div class="panel-head"><span class="symbol" aria-hidden="true">↗</span><div><h4>投稿した数</h4><p>親コメントと返信の送信数</p></div></div>
+              <div id="post-rank" class="rank-grid" tabindex="0" role="region" aria-label="投稿ランキング"></div>
+            </article>
+            <article class="rank-panel incoming" id="reply-panel">
+              <div class="panel-head"><span class="symbol" aria-hidden="true">↶</span><div><h4>返信をもらった数</h4><p>受け取った返信の件数</p></div></div>
+              <div id="reply-rank" class="rank-grid" tabindex="0" role="region" aria-label="返信獲得ランキング"></div>
+            </article>
           </div>
         </section>
         <div class="dashboard-meta">
@@ -190,6 +191,7 @@
     <div class="opening-orbit"><i></i><i></i><i></i></div>
     <div class="opening-flare"></div>
     <canvas id="opening-canvas"></canvas>
+    <div class="opening-black"></div>
     <div class="opening-titlecard">
       <img src="/media/campaign-title.webp" alt="" width="1536" height="864">
     </div>
