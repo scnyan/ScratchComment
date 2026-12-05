@@ -5,6 +5,7 @@ import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
@@ -15,6 +16,11 @@ from storage import Store, avatar_id, etag
 
 WEB = Path(__file__).with_name("web")
 DATA_ORIGIN = "https://akumagattai-52214315.onrender.com"
+AVATAR_CHECK_INTERVAL = 60
+AVATAR_CHECK_BATCH = 12
+AVATAR_CHECK_SPACING = 2
+AVATAR_RETRY_DELAY = 10 * 60
+AVATAR_RECHECK_DELAY = 24 * 60 * 60
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/opening.js": ("opening.js", "text/javascript; charset=utf-8"),
@@ -35,6 +41,56 @@ def aggregate_only(data):
     packet.pop("recent_comments", None)
     packet.pop("comments_ready", None)
     return json.dumps(packet, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def warm_avatar_batch(origin, next_check):
+    candidates = {}
+    for event in EVENTS:
+        try:
+            with urlopen(f"{origin}/api/live?event={event}", timeout=8) as response:
+                packet = json.load(response)
+            if packet["studio"] is not None:
+                for kind in ("posts", "received"):
+                    for row in packet["today"][kind]:
+                        ident = row["id"]
+                        if type(ident) is int and avatar_id(f"/media/avatar/{ident}") is not None:
+                            candidates[ident] = min(row["rank"], candidates.get(ident, row["rank"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    now = time.monotonic()
+    pending = [ident for ident, _ in sorted(candidates.items(), key=lambda item: item[1])
+               if next_check.get(ident, 0) <= now][:AVATAR_CHECK_BATCH]
+    attempted = cached = 0
+    for ident in pending:
+        request = Request(f"{origin}/media/avatar/{ident}", method="HEAD")
+        attempted += 1
+        try:
+            with urlopen(request, timeout=10) as response:
+                available = response.status == 200 and response.headers.get_content_type().startswith("image/")
+            delay = AVATAR_RECHECK_DELAY if available else AVATAR_RETRY_DELAY
+            cached += available
+        except HTTPError as error:
+            with error:
+                unavailable = error.code in (404, 410)
+            if not unavailable:
+                next_check[ident] = time.monotonic() + AVATAR_RETRY_DELAY
+                break
+            delay = AVATAR_RETRY_DELAY
+        except OSError:
+            next_check[ident] = time.monotonic() + AVATAR_RETRY_DELAY
+            break
+        next_check[ident] = time.monotonic() + delay
+        time.sleep(AVATAR_CHECK_SPACING)
+    return attempted, cached
+
+
+def warm_avatars():
+    next_check = {}
+    while True:
+        time.sleep(AVATAR_CHECK_INTERVAL)
+        attempted, cached = warm_avatar_batch(DATA_ORIGIN, next_check)
+        if attempted:
+            print(f"Avatar cache: {cached}/{attempted} available", flush=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -187,6 +243,7 @@ if __name__ == "__main__":
                         if (WEB / path).is_file()}
         if frontend_only:
             server.feeds = {}
+            Thread(target=warm_avatars, name="avatar-cache", daemon=True).start()
         else:
             server.store = Store(os.environ.get("CACHE_PATH", "/tmp/akumagattai/cache.sqlite3"),
                                  os.environ.get("DATABASE_URL"))

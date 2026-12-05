@@ -201,13 +201,23 @@ function avatarFor(id, name) {
         (value, char) => (value * 31 + char.codePointAt(0)) % 360, 77));
     avatar.append(letter);
     if (Number.isSafeInteger(id) && id > 0) {
-        const image = document.createElement("img");
-        image.alt = "";
-        image.loading = "lazy";
-        image.decoding = "async";
-        image.addEventListener("error", () => image.remove(), {once: true});
-        image.src = `/media/avatar/${id}`;
-        avatar.append(image);
+        const retryDelays = [135000, 300000];
+        function loadAvatar(attempt) {
+            if (attempt && !avatar.isConnected) return;
+            const image = document.createElement("img");
+            image.alt = "";
+            image.loading = "lazy";
+            image.decoding = "async";
+            image.addEventListener("error", () => {
+                image.remove();
+                if (attempt < retryDelays.length) {
+                    setTimeout(() => loadAvatar(attempt + 1), retryDelays[attempt]);
+                }
+            }, {once: true});
+            image.src = `/media/avatar/${id}`;
+            avatar.append(image);
+        }
+        loadAvatar(0);
     }
     return avatar;
 }
