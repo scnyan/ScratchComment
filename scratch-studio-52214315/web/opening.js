@@ -6,7 +6,7 @@
     const canvas = document.getElementById("opening-canvas");
     const context = canvas.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const visitKey = "akuma-opening-v6";
+    const visitKey = "akuma-opening-v9";
     const duration = 7000;
     const titleDuration = 1300;
     const tileSize = 52;

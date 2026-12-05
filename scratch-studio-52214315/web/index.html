@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101933">
-<meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し交流会と年越し本番の企画案内・コメント集計。">
+<meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し合併と年越し本番の企画案内・コメント集計。">
 <title>過疎スタ × るる談｜悪魔合体</title>
-<link rel="stylesheet" href="/style.css?v=artwork8">
+<link rel="stylesheet" href="/style.css?v=night9">
 <script>
   try {
-    if (!sessionStorage.getItem("akuma-opening-v6") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!sessionStorage.getItem("akuma-opening-v9") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
       for (const group of ["kaso", "ruru"]) {
         const link = document.createElement("link");
@@ -22,8 +22,8 @@
     }
   } catch {}
 </script>
-<script defer src="/app.js?v=podium7"></script>
-<script defer src="/opening.js?v=tempo6"></script>
+<script defer src="/app.js?v=night9"></script>
+<script defer src="/opening.js?v=night9"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
@@ -38,7 +38,7 @@
       <div class="showcase">
         <div class="hero-score">
           <div class="countdown" id="countdown" aria-labelledby="countdown-label">
-            <p id="countdown-label">お試し交流会の開始まで</p>
+            <p id="countdown-label">お試し合併の開始まで</p>
             <div class="countdown-units" role="timer" aria-label="開始までの残り時間">
               <div id="countdown-days" hidden><strong data-timer="days">00</strong><span>日</span></div>
               <div><strong data-timer="hours">–</strong><span>時間</span></div>
@@ -89,7 +89,7 @@
   </section>
   <div class="shell">
     <section id="live" class="dashboard" aria-labelledby="live-title">
-      <header class="dash-head"><div><h2 id="live-title">交流会の記録</h2></div>
+      <header class="dash-head"><div><h2 id="live-title">合併の記録</h2></div>
         <nav class="segmented" aria-label="集計イベント">
           <a id="trial-tab" href="/?event=trial#live" aria-current="page">お試し</a>
           <a id="main-tab" href="/?event=main#live">年越し本番</a>
@@ -97,7 +97,7 @@
       </header>
 
       <div class="event-line">
-        <div><p id="event-label">お試し交流会</p><p id="window-range">12/5 18:00 〜 12/6 03:00 JST</p></div>
+        <div><p id="event-label">お試し合併</p><p id="window-range">12/5 18:00 〜 12/6 03:00 JST</p></div>
         <a id="event-link" href="https://scratch.mit.edu/studios/52214315/comments/" target="_blank" rel="noopener">特設スタジオ ↗</a>
       </div>
       <div class="pending" id="pending" hidden>
@@ -138,15 +138,18 @@
         <section class="activity-section" id="activity" aria-labelledby="activity-title">
           <header class="section-head"><h3 id="activity-title">時間帯別の投稿</h3><span id="shown-date"></span></header>
           <div class="chart-card">
-            <div class="chart-head"><p id="peak">時間帯を集計中</p><div class="legend"><span>親コメント</span><span>返信</span></div></div>
-            <div id="hours" class="hours" aria-label="1時間ごとの投稿数"></div>
-            <div class="chart-labels" id="chart-labels" aria-hidden="true"></div>
+            <div class="chart-head"><p id="peak">時間帯を集計中</p><div class="legend" id="chart-legend"><span>親コメント</span><span>返信</span></div></div>
+            <div class="chart-scroll">
+              <div class="chart-track">
+                <div id="hours" class="hours" aria-label="60分ごとの投稿数"></div>
+                <div class="chart-labels" id="chart-labels" aria-hidden="true"></div>
+              </div>
+            </div>
             <div class="hour-detail">
               <div class="hour-head">
                 <div><h4 id="hour-title">選んだ時間帯</h4><p id="hour-summary">グラフから時間帯を選べます。</p></div>
                 <div class="hour-nav"><button type="button" class="pill" id="hour-prev" aria-label="1時間前">←</button><button type="button" class="pill" id="hour-next" aria-label="1時間後">→</button></div>
               </div>
-              <div id="quarters" class="quarters"></div>
             </div>
             <details class="hour-table"><summary>全時間帯の件数を見る</summary>
               <table><thead><tr><th scope="col">時間帯</th><th scope="col">合計</th><th scope="col">親コメント</th><th scope="col">返信</th></tr></thead><tbody id="hours-body"></tbody></table>
@@ -187,7 +190,9 @@
     <div class="opening-orbit"><i></i><i></i><i></i></div>
     <div class="opening-flare"></div>
     <canvas id="opening-canvas"></canvas>
-    <div class="opening-wordmark"><span class="opening-mark"><i></i><i></i></span><small>過疎スタ × るる談所</small><strong>悪魔合体</strong></div>
+    <div class="opening-titlecard">
+      <img src="/media/campaign-title.webp" alt="" width="1536" height="864">
+    </div>
     <div class="opening-progress"></div>
   </div>
 </dialog>

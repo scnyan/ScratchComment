@@ -88,29 +88,26 @@ function buildChart(hours, start) {
     if (eventHours === hours && startMinutes === start) return;
     eventHours = hours;
     startMinutes = start;
-    chart.style.setProperty("--event-hours", eventHours);
+    chart.parentElement.style.setProperty("--event-hours", eventHours);
     chart.replaceChildren();
     $("hours-body").replaceChildren();
     $("chart-labels").replaceChildren();
     hourBars.length = 0;
     hourRows.length = 0;
-    for (let tick = 0; tick <= eventHours; tick += Math.max(1, Math.ceil(eventHours / 4))) {
-        const label = document.createElement("span");
-        label.textContent = hourLabel(tick);
-        $("chart-labels").append(label);
-    }
-    if ($("chart-labels").lastElementChild?.textContent !== hourLabel(eventHours)) {
-        const label = document.createElement("span");
-        label.textContent = hourLabel(eventHours);
-        $("chart-labels").append(label);
-    }
     for (let hour = 0; hour < eventHours; hour++) {
         const bar = document.createElement("button");
         bar.type = "button";
         bar.className = "hour-bar";
         const segments = [document.createElement("i"), document.createElement("i")];
         for (const segment of segments) segment.setAttribute("aria-hidden", "true");
-        bar.append(...segments);
+        const amount = document.createElement("span");
+        amount.className = "hour-value";
+        amount.setAttribute("aria-hidden", "true");
+        bar.append(...segments, amount);
+        const tick = document.createElement("span");
+        tick.className = "hour-tick";
+        tick.textContent = hourLabel(hour);
+        $("chart-labels").append(tick);
         bar.addEventListener("click", () => chooseHour(hour));
         bar.addEventListener("keydown", event => {
             const offset = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
@@ -121,14 +118,14 @@ function buildChart(hours, start) {
             }
         });
         chart.append(bar);
-        hourBars.push({bar, segments});
+        hourBars.push({bar, segments, amount});
 
         const row = document.createElement("tr");
         const heading = document.createElement("th");
         heading.scope = "row";
         const label = document.createElement("button");
         label.type = "button";
-        label.textContent = hourLabel(hour);
+        label.textContent = rangeLabel(hour);
         label.addEventListener("click", () => {
             chooseHour(hour);
             hourBars[hour].bar.focus();
@@ -141,75 +138,47 @@ function buildChart(hours, start) {
     }
 }
 
-function rangeLabel(hour, minute = 0, duration = 60) {
-    const start = hour * 60 + minute;
-    return timeLabel(start) + "–" + timeLabel(start + duration);
+function rangeLabel(hour) {
+    return hourLabel(hour) + "–" + hourLabel(hour+1);
 }
 
 function chartFor(day, partial) {
     const hours = day.hours;
     const max = Math.max(...hours);
     const peak = hours.indexOf(max);
-    const hour = selectedHour ?? peak;
-    const signature = JSON.stringify([day.date, hours, day.quarters, hour, partial]);
+    const hour = selectedHour !== null && selectedHour < hours.length ? selectedHour : peak;
+    const hasDetail = Array.isArray(day.quarters) && day.quarters.length >= hours.length * 4;
+    const rootCounts = hasDetail ? hours.map((_, index) => day.quarters.slice(index*4,index*4+4)
+        .reduce((total,bucket)=>total+bucket[0],0)) : hours;
+    const signature = JSON.stringify([day.date, hours, rootCounts, hasDetail, hour, partial, startMinutes]);
     if (chartSignature === signature) return;
-    const choice = day.date + ":" + hour;
-    const changedHour = chart.dataset.choice !== choice;
-    chart.dataset.choice = choice;
     chartSignature = signature;
-    chart.dataset.empty = String(max === 0);
 
-    const hasDetail = Boolean(day.quarters);
-    const peakHours = hours.map((count, index) => count === max ? index : -1).filter(index => index >= 0);
-    $("peak").textContent = max > 0
-        ? `最多 ${hourLabel(peak)}から · ${number(max)}件${peakHours.length > 1 ? `（同数 ${peakHours.length}時間帯）` : ""}`
-        : (partial ? "時間帯を集計中" : "投稿はまだありません");
-    chart.previousElementSibling.lastElementChild.hidden = !hasDetail;
-    const totals = [];
-    for (const [index, {bar, segments}] of hourBars.entries()) {
+    chart.dataset.empty = String(max === 0);
+    $("peak").textContent = max > 0 ? "最多 " + rangeLabel(peak) + " · " + number(max) + "件"
+        : partial ? "時間帯を集計中" : "投稿はまだありません";
+    $("chart-legend").hidden = !hasDetail;
+    const limit = Math.max(1,max)/.82;
+    for (const [index, {bar, segments, amount}] of hourBars.entries()) {
         const count = hours[index];
-        const buckets = day.quarters?.slice(index * 4, index * 4 + 4);
-        const roots = buckets?.reduce((total, bucket) => total + bucket[0], 0);
-        const parts = [roots ?? count, hasDetail ? count - roots : 0];
-        totals.push(roots);
+        const roots = rootCounts[index];
+        const replies = hasDetail ? count-roots : 0;
         bar.classList.toggle("no-breakdown", !hasDetail);
-        bar.setAttribute("aria-pressed", String(index === hour));
-        bar.setAttribute("aria-label", `${rangeLabel(index)}、${number(count)}件`);
-        bar.title = `${rangeLabel(index)} · ${number(count)}件`;
-        segments.forEach((segment, part) => segment.style.setProperty("--height",
-            100 * parts[part] / Math.max(1, max) + "%"));
-        const values = [count, roots, hasDetail ? count - roots : undefined];
-        hourRows[index].forEach((cell, col) => cell.textContent =
-            values[col] === undefined ? "—" : number(values[col]));
+        bar.setAttribute("aria-pressed",String(index===hour));
+        bar.setAttribute("aria-label",rangeLabel(index) + "、" + number(count) + "件");
+        bar.style.setProperty("--total-height",100*count/limit+"%");
+        amount.textContent = number(count);
+        amount.hidden = count === 0 && index !== hour;
+        [roots,replies].forEach((part,segment)=>segments[segment].style.setProperty("--height",100*part/limit+"%"));
+        const cells = [number(count),hasDetail ? number(roots) : "—",hasDetail ? number(replies) : "—"];
+        hourRows[index].forEach((cell,col)=>cell.textContent=cells[col]);
     }
 
-    const count = hours[hour];
     $("hour-title").textContent = rangeLabel(hour);
-    $("hour-summary").textContent = `合計 ${number(count)}件` + (hasDetail
-        ? ` ・ 親コメント ${number(totals[hour])}件 ・ 返信 ${number(count - totals[hour])}件` : "");
+    $("hour-summary").textContent = "合計 " + number(hours[hour]) + "件" + (hasDetail
+        ? " ・ 親コメント " + number(rootCounts[hour]) + "件 ・ 返信 " + number(hours[hour]-rootCounts[hour]) + "件" : "");
     $("hour-prev").disabled = hour === 0;
     $("hour-next").disabled = hour === eventHours - 1;
-    const details = $("quarters");
-    if (changedHour) animate(details,[{opacity:.5,transform:"translateY(4px)"},{opacity:1,transform:"none"}],
-        {duration:240,easing});
-    if (!hasDetail) {
-        const message = document.createElement("p");
-        message.textContent = day.checkpoint ? "再集計が進むと15分ごとの内訳を表示します。" :
-            "1時間ごとの件数を表示しています。";
-        details.replaceChildren(message);
-        return;
-    }
-    details.replaceChildren(...day.quarters.slice(hour * 4, hour * 4 + 4).map(([roots, replies], index) => {
-        const card = document.createElement("article");
-        const title = document.createElement("h4");
-        title.textContent = rangeLabel(hour, index * 15, 15);
-        const total = document.createElement("strong");
-        total.textContent = number(roots + replies) + "件";
-        const split = document.createElement("p");
-        split.textContent = `親 ${number(roots)} ・ 返信 ${number(replies)}`;
-        card.append(title, total, split);
-        return card;
-    }));
 }
 
 const profileAddress = name => "https://scratch.mit.edu/users/" + encodeURIComponent(name) + "/";
@@ -461,7 +430,7 @@ function updateCountdown(now = Date.now()) {
         $("countdown-days").hidden = days === 0;
         $("countdown-label").textContent = eventKey === "main"
             ? (current?.tentative === false ? "年越し本番の開始まで" : "年越し本番の開始まで（予定）")
-            : "お試し交流会の開始まで";
+            : "お試し合併の開始まで";
         const values = [days, Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
         for (const [index, key] of ["days","hours","minutes","seconds"].entries()) {
             const label = String(values[index]).padStart(2, "0");
@@ -469,8 +438,8 @@ function updateCountdown(now = Date.now()) {
             if (digit.textContent !== label) {
                 digit.textContent = label;
                 for (const prior of digit.getAnimations?.() ?? []) prior.cancel();
-                animate(digit, [{opacity:.45,transform:"translateY(4px)"},{opacity:1,transform:"none"}],
-                    {duration:230,easing});
+                animate(digit, [{opacity:.55,transform:"translateY(2px)"},{opacity:1,transform:"none"}],
+                    {duration:145,easing});
             }
         }
     }
@@ -501,7 +470,7 @@ function paintShowcase(data) {
     if (next !== total.textContent) {
         total.textContent = next;
         total.setAttribute("aria-label", data ? "コメント合計 " + next + "件" : "コメント合計、集計前");
-        animate(total,[{opacity:.5,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:250,easing});
+        animate(total,[{opacity:.5,transform:"translateY(5px)"},{opacity:1,transform:"none"}],{duration:160,easing});
     }
 
     for (const [index,row] of podiumRows.entries()) {
