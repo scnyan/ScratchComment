@@ -6,8 +6,9 @@
     const canvas = document.getElementById("opening-canvas");
     const context = canvas.getContext("2d");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const visitKey = "akuma-opening-v5";
-    const duration = 12800;
+    const visitKey = "akuma-opening-v6";
+    const duration = 7000;
+    const titleDuration = 1300;
     const tileSize = 52;
     const perSheet = 36;
     let roster, scene, frame, finishTimer;
@@ -115,8 +116,10 @@
             scene = prepare(groups,width,height);
         context.setTransform(ratio,0,0,ratio,0,0);
         context.clearRect(0,0,width,height);
-        const zoom = lerp(2.95,1,smooth(progress/.73));
-        const blend = smooth((progress-.07)/.82);
+        const zoomProgress = clamp(progress/.72);
+        const zoom = lerp(2.95,1,zoomProgress*(2-zoomProgress));
+        const blendProgress = clamp(progress/.92);
+        const blend = .22*blendProgress + .78*smooth(blendProgress);
         const {centerX,centerY,step} = scene;
         const radius = step*.435*zoom;
         for (const {sheet,tile,side,index,from,to} of scene.portraits) {
@@ -145,14 +148,14 @@
             context.lineWidth = Math.min(2,Math.max(.65,radius*.075));
             context.stroke();
         }
-        finalFrame = progress>=.89 && groups.length>0 && groups.every(group=>group.sheets.every(sheet=>sheet.complete));
+        finalFrame = progress>=.92 && groups.length>0 && groups.every(group=>group.sheets.every(sheet=>sheet.complete));
     }
 
     function stop() {
         run++;
         clearTimeout(finishTimer);
         cancelAnimationFrame(frame);
-        opening.classList.remove("playing");
+        opening.classList.remove("playing","show-title");
         if (opening.open) opening.close();
         document.documentElement.classList.remove("opening-boot","opening-active");
         context?.clearRect(0,0,canvas.width,canvas.height);
@@ -161,7 +164,7 @@
         finalFrame = false;
     }
 
-    async function play() {
+    function play() {
         if (opening.open || motion.matches || !context || typeof opening.showModal!=="function") {
             document.documentElement.classList.remove("opening-boot");
             return;
@@ -171,23 +174,21 @@
         opening.showModal();
         document.documentElement.classList.add("opening-active");
         document.documentElement.classList.remove("opening-boot");
-        const assets = loadCast();
-        const prepared = assets.then(async groups => {
-            await Promise.allSettled(groups.map(group=>group.sheets[0]?.decode()));
-            return groups;
-        });
-        let groups = await Promise.race([prepared,new Promise(resolve=>setTimeout(()=>resolve([]),1450))]);
-        if (id!==run) return;
-        assets.then(value=>{ groups=value; });
+        let groups = [];
+        loadCast().then(value=>{ groups=value; });
         opening.classList.add("playing");
         const start = performance.now();
         function tick(now) {
             if (id!==run) return;
-            render(groups,clamp((now-start)/duration));
+            if (groups.length) render(groups,clamp((now-start)/duration));
             frame=requestAnimationFrame(tick);
         }
         frame=requestAnimationFrame(tick);
-        finishTimer=setTimeout(stop,duration);
+        finishTimer=setTimeout(() => {
+            cancelAnimationFrame(frame);
+            opening.classList.add("show-title");
+            finishTimer=setTimeout(stop,titleDuration);
+        },duration);
     }
 
     opening.addEventListener("cancel",event=>{event.preventDefault();stop();});
