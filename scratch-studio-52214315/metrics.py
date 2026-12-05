@@ -138,6 +138,8 @@ INTERVAL = 12
 MAX_PAGES = 600
 ROOT_LOOKBACK = timedelta(days=8)
 REPLY_REFRESH_SECONDS = 180
+RECONCILE_INTERVAL = 120
+LIVE_ROOT_OVERLAP = timedelta(minutes=1)
 
 
 class Feed:
@@ -148,8 +150,11 @@ class Feed:
         self.legacy_path = legacy_path
         self.last_saved = 0
         self.changed = threading.Condition()
+        self.roots = None
         self.threads = {}
+        self.live_since = None
         self.pool = ThreadPoolExecutor(max_workers=5, thread_name_prefix="scratch-replies")
+        self.reconciler = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scratch-history")
         self.packet = {
             "studio": event.studio, "start": event.start.isoformat(), "end": event.end.isoformat(),
             "event": event.key, "tentative": event.tentative,
@@ -190,12 +195,14 @@ class Feed:
             self.packet = {**self.packet, **changes, "revision": self.packet["revision"] + 1}
             self.changed.notify_all()
 
-    def _roots(self):
+    def _roots(self, horizon, include_head=False):
         roots = {}
-        horizon = self.event.start - ROOT_LOOKBACK
+        coverage_start = self.event.start - ROOT_LOOKBACK
         for page in range(MAX_PAGES):
             rows, count = self.source.page(page * PAGE)
-            roots.update((row.id, row) for row in rows if horizon <= row.when < self.event.end)
+            roots.update((row.id, row) for row in rows
+                         if coverage_start <= row.when < self.event.end
+                         and (horizon <= row.when or (include_head and page == 0)))
             if count < PAGE or (rows and rows[-1].when < horizon):
                 return roots
         raise ValueError("Root page limit reached")
@@ -209,30 +216,49 @@ class Feed:
                 return replies
         raise ValueError("Reply page limit reached")
 
-    def _collect(self, now, finish):
-        roots = self._roots()
-        replies = {}
+    def _scan(self, previous, finish=False):
+        roots = self._roots(self.event.start - ROOT_LOOKBACK)
         pending = {}
         cache = {}
-        stamp = time.monotonic()
+        scan_time = time.monotonic()
         for root in roots.values():
             if not root.reply_count:
                 continue
-            old = self.threads.get(root.id)
-            if not finish and old and old[0] == root.reply_count and stamp - old[1] < REPLY_REFRESH_SECONDS:
+            old = previous.get(root.id)
+            if not finish and old and old[0] == root.reply_count and scan_time - old[1] < REPLY_REFRESH_SECONDS:
                 cache[root.id] = old
             else:
                 pending[root.id] = self.pool.submit(self._thread, root)
         failures = []
         for root_id, future in pending.items():
             try:
-                cache[root_id] = (roots[root_id].reply_count, stamp, future.result())
+                rows = future.result()
+                cache[root_id] = (roots[root_id].reply_count, time.monotonic(), rows)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 failures.append(error)
         if failures:
             raise failures[0]
-        self.threads = cache
-        for _, _, rows in cache.values():
+        return roots, cache
+
+    def _collect_live(self, now):
+        horizon = max(self.event.start - ROOT_LOOKBACK, self.live_since - LIVE_ROOT_OVERLAP)
+        newest = self._roots(horizon, include_head=True)
+        roots = {key: row for key, row in self.roots.items() if row.when < horizon}
+        roots.update(newest)
+        threads = {key: value for key, value in self.threads.items() if key in roots}
+        for key, row in newest.items():
+            old = threads.get(key)
+            if not row.reply_count:
+                threads.pop(key, None)
+            elif not old or row.reply_count != old[0]:
+                replies = self._thread(row)
+                threads[key] = (row.reply_count, time.monotonic(), replies)
+        self.roots, self.threads, self.live_since = roots, threads, now
+
+    def _publish_result(self, now, finish=False):
+        roots = self.roots
+        replies = {}
+        for _, _, rows in self.threads.values():
             replies.update(rows)
         cutoff = max(self.event.start, now - RECENT_WINDOW)
         recent = nlargest(RECENT_LIMIT, (row for row in (*roots.values(), *replies.values())
@@ -245,6 +271,9 @@ class Feed:
 
     def _run(self):
         self._restore()
+        scan = None
+        scan_started = None
+        reconcile_after = 0
         while True:
             now = datetime.now(TOKYO)
             if now < self.event.start:
@@ -252,8 +281,27 @@ class Feed:
                 continue
             try:
                 if not self.packet["finished"]:
-                    self._collect(now, now >= self.event.end + SETTLE)
-                if self.packet["finished"] or time.monotonic() - self.last_saved >= 60:
+                    finish = now >= self.event.end + SETTLE
+                    if scan is not None and scan.done():
+                        completed, scan = scan, None
+                        reconcile_after = time.monotonic() + RECONCILE_INTERVAL
+                        roots, threads = completed.result()
+                        if not finish:
+                            # Catch the roots that appeared while the historical scan was running.
+                            self.roots, self.threads = roots, threads
+                            self.live_since = scan_started
+                    if finish:
+                        if scan is None:
+                            self.roots, self.threads = self._scan(self.threads, finish=True)
+                            self._publish_result(datetime.now(TOKYO), finish=True)
+                    else:
+                        if self.roots is not None:
+                            self._collect_live(now)
+                            self._publish_result(now)
+                        if scan is None and time.monotonic() >= reconcile_after:
+                            scan_started = now
+                            scan = self.reconciler.submit(self._scan, self.threads)
+                if self.packet["finished"] or (self.roots is not None and time.monotonic() - self.last_saved >= 60):
                     durable = self._save()
                     if self.packet["finished"] and durable:
                         return
