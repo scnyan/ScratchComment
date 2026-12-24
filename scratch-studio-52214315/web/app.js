@@ -12,7 +12,7 @@ const eventFormat = new Intl.DateTimeFormat("ja-JP", {
 const schedules = {
     trial: {studio: 52214315, start: "2026-12-05T18:00:00+09:00", end: "2026-12-06T03:00:00+09:00",
         tentative: false, ranked: true, label: "お試し合併"},
-    christmas: {studio: 51999990, start: "2026-12-24T19:00:00+09:00", end: "2026-12-24T21:00:00+09:00",
+    christmas: {studio: 51999990, start: "2026-12-24T19:00:00+09:00", end: "2026-12-24T22:00:00+09:00",
         tentative: false, ranked: false, label: "クリスマス"},
     main: {studio: null, start: "2026-12-31T18:00:00+09:00", end: "2027-01-01T03:00:00+09:00",
         tentative: true, ranked: false, label: "年越し本番"},

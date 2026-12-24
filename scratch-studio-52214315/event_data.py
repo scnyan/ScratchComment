@@ -30,5 +30,5 @@ MAIN = schedule(
     tentative=os.environ.get("MAIN_CONFIRMED") != "1",
     ranked=False,
 )
-CHRISTMAS = schedule("christmas", 51999990, "2026-12-24T19:00:00+09:00", "2026-12-24T21:00:00+09:00", ranked=False)
+CHRISTMAS = schedule("christmas", 51999990, "2026-12-24T19:00:00+09:00", "2026-12-24T22:00:00+09:00", ranked=False)
 EVENTS = {event.key: event for event in (TRIAL, CHRISTMAS, MAIN)}
