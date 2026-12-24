@@ -37,6 +37,7 @@ h1,h2,h3,h4,p,figure {margin:0}
 .showcase {display:grid;grid-template-columns:minmax(270px,.75fr) minmax(0,1.25fr);align-items:end;gap:clamp(14px,4vw,42px)}
 .hero-score {display:grid;align-content:start;gap:12px;align-self:center}
 .hero-board {display:grid;gap:12px;min-width:0}
+.showcase.unranked {display:flex;flex-wrap:wrap;justify-content:center;gap:10px clamp(28px,8vw,90px)}
 .hero-switch {width:max-content;margin:0 auto 14px}
 .countdown,.hero-total {padding:7px 0}
 .countdown p,.hero-total p {font-size:.93rem;color:#e9efff;font-weight:740}

@@ -171,7 +171,11 @@ class Feed:
 
     def snapshot(self):
         with self.changed:
-            return self.packet
+            packet = self.packet
+        if self.event.ranked:
+            return packet
+        today = {key: value for key, value in packet["today"].items() if key not in ("posts", "received")}
+        return {**packet, "today": today}
 
     def _publish(self, **changes):
         with self.changed:

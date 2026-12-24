@@ -9,7 +9,16 @@ const clockFormat = new Intl.DateTimeFormat("ja-JP", {
 const eventFormat = new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
 });
-const eventKey = new URLSearchParams(location.search).get("event") === "main" ? "main" : "trial";
+const schedules = {
+    trial: {studio: 52214315, start: "2026-12-05T18:00:00+09:00", end: "2026-12-06T03:00:00+09:00",
+        tentative: false, ranked: true, label: "お試し合併"},
+    christmas: {studio: 51999990, start: "2026-12-24T19:00:00+09:00", end: "2026-12-24T21:00:00+09:00",
+        tentative: false, ranked: false, label: "クリスマス"},
+    main: {studio: null, start: "2026-12-31T18:00:00+09:00", end: "2027-01-01T03:00:00+09:00",
+        tentative: true, ranked: false, label: "年越し本番"},
+};
+const requested = new URLSearchParams(location.search).get("event");
+const eventKey = Object.hasOwn(schedules, requested) ? requested : "trial";
 const query = "?event=" + eventKey;
 let startMinutes = 18 * 60;
 let eventHours = 0;
@@ -247,6 +256,7 @@ function rankRow(id, name) {
 }
 
 function paintRanking(parent, entries, partial, separateDay) {
+    if (!ranked) return;
     parent.entries ??= new Map();
     const signature = JSON.stringify(entries) + partial;
     if (!separateDay && parent.signature === signature) return;
@@ -311,13 +321,8 @@ function paintRanking(parent, entries, partial, separateDay) {
     });
 }
 
-const initialStart = eventKey === "main" ? "2026-12-31T18:00:00+09:00" : "2026-12-05T18:00:00+09:00";
-const initialSchedule = {
-    studio: eventKey === "main" ? null : 52214315,
-    start: initialStart,
-    end: eventKey === "main" ? "2027-01-01T03:00:00+09:00" : "2026-12-06T03:00:00+09:00",
-    tentative: eventKey === "main",
-};
+const initialSchedule = schedules[eventKey];
+const {start: initialStart, ranked} = initialSchedule;
 const timer = Object.fromEntries(Array.from(document.querySelectorAll("[data-timer]"), node => [node.dataset.timer, node]));
 let previousUpcoming;
 
@@ -329,9 +334,8 @@ function updateCountdown(now = Date.now()) {
     if (upcoming) {
         const days = Math.floor(total / 86400);
         $("countdown-days").hidden = days === 0;
-        $("countdown-label").textContent = eventKey === "main"
-            ? (current?.tentative === false ? "年越し本番の開始まで" : "年越し本番の開始まで（予定）")
-            : "お試し合併の開始まで";
+        $("countdown-label").textContent = initialSchedule.label + "の開始まで"
+            + ((current ?? initialSchedule).tentative ? "（予定）" : "");
         const values = [days, Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
         for (const [index, key] of ["days","hours","minutes","seconds"].entries()) {
             const label = String(values[index]).padStart(2, "0");
@@ -368,6 +372,7 @@ function paintShowcase(data) {
     slideNumber(total,next,data && data.total<previous ? -1 : 1);
     total.setAttribute("aria-label",data ? "コメント合計 " + next + "件" : "コメント合計、集計前");
 
+    if (!ranked) return;
     for (const [index,row] of podiumRows.entries()) {
         const entry = data?.posts[index];
         const id = entry?.id ?? null;
@@ -416,7 +421,7 @@ function render() {
     $("prelive").hidden = !waiting;
     $("prelive-state").textContent = report.studio ? "開始前" : "発表待ち";
     $("prelive-copy").textContent = report.studio
-        ? "開始時刻から集計。投稿が入るとランキングに表示されます。"
+        ? "開始時刻から集計。投稿が入ると" + (ranked ? "ランキング" : "件数とグラフ") + "に表示されます。"
         : "特設スタジオの発表後に、このページで集計します。";
     $("pending").hidden = Boolean(report.studio);
     const eventLink = $("event-link");
@@ -523,14 +528,14 @@ $("clock").textContent = clockFormat.format(new Date()) + " JST";
 refresh();
 
 
-if (eventKey === "main") {
-    $("trial-tab").removeAttribute("aria-current");
-    $("main-tab").setAttribute("aria-current", "page");
-    $("event-label").textContent = "年越し本番";
-    $("window-range").textContent = "予定 · 12/31 18:00 〜 1/1 03:00 JST";
-    $("event-link").hidden = true;
-    $("pending").hidden = false;
+for (const key of Object.keys(schedules)) {
+    if (key === eventKey) $(key + "-tab").setAttribute("aria-current", "page");
+    else $(key + "-tab").removeAttribute("aria-current");
 }
-
-
+$("event-label").textContent = initialSchedule.label;
+if (!ranked) {
+    document.querySelector(".hero-leaders").hidden = true;
+    $("rankings").hidden = true;
+    document.querySelector(".showcase").classList.add("unranked");
+}
 render();

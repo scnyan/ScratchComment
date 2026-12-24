@@ -14,11 +14,11 @@ class Event:
     start: datetime
     end: datetime
     tentative: bool
-    hidden: bool = False  # Collected and stored, but never served by the site or its API
+    ranked: bool = True  # False: per-user counts are stored, but never served by the site or its API
 
 
-def schedule(key, studio, start, end, tentative=False):
-    return Event(key, studio, datetime.fromisoformat(start), datetime.fromisoformat(end), tentative)
+def schedule(key, studio, start, end, tentative=False, ranked=True):
+    return Event(key, studio, datetime.fromisoformat(start), datetime.fromisoformat(end), tentative, ranked)
 
 
 TRIAL = schedule("trial", 52214315, "2026-12-05T18:00:00+09:00", "2026-12-06T03:00:00+09:00")
@@ -28,8 +28,7 @@ MAIN = schedule(
     os.environ.get("MAIN_START", "2026-12-31T18:00:00+09:00"),
     os.environ.get("MAIN_END", "2027-01-01T03:00:00+09:00"),
     tentative=os.environ.get("MAIN_CONFIRMED") != "1",
+    ranked=False,
 )
-CHRISTMAS = Event("christmas", 51999990, datetime.fromisoformat("2026-12-24T19:00:00+09:00"),
-                  datetime.fromisoformat("2026-12-24T21:00:00+09:00"), False, hidden=True)
-EVENTS = {event.key: event for event in (TRIAL, MAIN, CHRISTMAS)}
-PUBLIC = {key: event for key, event in EVENTS.items() if not event.hidden}
+CHRISTMAS = schedule("christmas", 51999990, "2026-12-24T19:00:00+09:00", "2026-12-24T21:00:00+09:00", ranked=False)
+EVENTS = {event.key: event for event in (TRIAL, CHRISTMAS, MAIN)}

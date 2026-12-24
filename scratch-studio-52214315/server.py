@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-from event_data import EVENTS, PUBLIC
+from event_data import EVENTS
 from metrics import Feed
 from storage import Store, avatar_id, etag
 
@@ -72,7 +72,9 @@ class RemoteFeed:
 
 def warm_avatar_batch(origin, next_check):
     candidates = {}
-    for event in PUBLIC:
+    for event, info in EVENTS.items():
+        if not info.ranked:
+            continue
         try:
             with urlopen(f"{origin}/api/live?event={event}", timeout=8) as response:
                 packet = json.load(response)
@@ -196,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(origin.read())
 
     def avatar(self, ident):
-        known = any(entry["id"] == ident for feed in self.server.feeds.values()
+        known = any(entry["id"] == ident for key, feed in self.server.feeds.items() if EVENTS[key].ranked
                     for kind in ("posts", "received") for entry in feed.snapshot()["today"][kind])
         if known:
             item = self.server.store.avatar(ident)
@@ -245,16 +247,15 @@ if __name__ == "__main__":
                 data = (WEB / path).read_bytes()
                 server.files[route] = (data, mime, etag(data))
         if frontend_only:
-            server.feeds = {key: RemoteFeed(key) for key in PUBLIC}
+            server.feeds = {key: RemoteFeed(key) for key in EVENTS}
             threading.Thread(target=warm_avatars, name="avatar-cache", daemon=True).start()
         else:
             server.store = Store(os.environ.get("CACHE_PATH", "/tmp/akumagattai/cache.sqlite3"),
                                  os.environ.get("DATABASE_URL"))
             legacy_path = os.environ.get("STUDIO_RESULT_PATH", "/tmp/scratch-52214315/result.json")
-            feeds = {key: Feed(event, server.store, legacy_path if key == "trial" else None)
-                     for key, event in EVENTS.items()}
-            server.feeds = {key: feeds[key] for key in PUBLIC}
-            for feed in feeds.values():
+            server.feeds = {key: Feed(event, server.store, legacy_path if key == "trial" else None)
+                            for key, event in EVENTS.items()}
+            for feed in server.feeds.values():
                 feed.start()
         print(f"Akumagattai listening on {server.server_port}", flush=True)
         server.serve_forever()
