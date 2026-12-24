@@ -129,7 +129,14 @@ h1,h2,h3,h4,p,figure {margin:0}
 .source-card strong,.source-card small {display:block}
 .source-card strong {font-size:.88rem}
 .source-card small {color:var(--muted);font-size:.72rem}
-.site-footer {border-top:1px solid var(--line);margin-top:22px;padding:16px 0;font-size:.72rem;color:var(--muted)}
+.site-footer {display:block;border-top:1px solid var(--line);margin-top:28px;padding:22px 0;font-size:.8rem;color:var(--muted)}
+.site-footer h2 {font-size:1.35rem;font-weight:770;color:var(--ink)}
+.credits {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0 16px}
+.credits > div {padding:14px 18px;border-radius:18px;background:#1a2335}
+.credits dt {font-size:.86rem}
+.credits dd {display:flex;flex-wrap:wrap;gap:2px 16px;margin:4px 0 0}
+.credits a {font-size:1.25rem;font-weight:750;line-height:1.6;overflow-wrap:anywhere;color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+.credits a:hover {color:#fff}
 .rankings,.activity-section {margin-top:25px}
 .section-head,.chart-head,.hour-head {display:flex;justify-content:space-between;align-items:center;gap:12px}
 .section-head {margin-bottom:10px}
