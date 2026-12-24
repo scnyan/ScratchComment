@@ -2,20 +2,23 @@
 
 import json
 import os
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-from event_data import EVENTS
+from event_data import EVENTS, PUBLIC
 from metrics import Feed
 from storage import Store, avatar_id, etag
 
 WEB = Path(__file__).with_name("web")
 DATA_ORIGIN = "https://akumagattai-52214315.onrender.com"
+REMOTE_TTL = 5        # Seconds between requests to the collector, however many viewers are connected
+REMOTE_IDLE_TTL = 60  # Finished events and events without a studio do not change
+HEARTBEAT = 15
 AVATAR_CHECK_INTERVAL = 60
 AVATAR_CHECK_BATCH = 12
 AVATAR_CHECK_SPACING = 2
@@ -35,18 +38,41 @@ FILES = {
 }
 
 
-def aggregate_only(data):
-    packet = json.loads(data)
-    if not isinstance(packet, dict):
-        raise ValueError("Unexpected aggregate packet")
-    packet.pop("recent_comments", None)
-    packet.pop("comments_ready", None)
-    return json.dumps(packet, ensure_ascii=False, separators=(",", ":")).encode()
+class Unavailable(Exception):
+    """The collector has not answered yet."""
+
+
+class RemoteFeed:
+    """Share one copy of the collector's snapshot between all viewers of the public site."""
+
+    def __init__(self, key):
+        self.url = f"{DATA_ORIGIN}/api/live?event={key}"
+        self.guard = threading.Lock()
+        self.changed = threading.Condition()
+        self.packet = None
+        self.next_fetch = 0
+
+    def snapshot(self):
+        with self.guard:
+            if time.monotonic() >= self.next_fetch:
+                try:
+                    with urlopen(self.url, timeout=20) as response:
+                        packet = json.load(response)
+                    packet.pop("recent_comments", None)
+                    packet.pop("comments_ready", None)
+                    idle = packet["finished"] or not packet["studio"]
+                    self.packet = packet
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    idle = False
+                self.next_fetch = time.monotonic() + (REMOTE_IDLE_TTL if idle else REMOTE_TTL)
+            if self.packet is None:
+                raise Unavailable
+            return self.packet
 
 
 def warm_avatar_batch(origin, next_check):
     candidates = {}
-    for event in EVENTS:
+    for event in PUBLIC:
         try:
             with urlopen(f"{origin}/api/live?event={event}", timeout=8) as response:
                 packet = json.load(response)
@@ -99,9 +125,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def reply(self, data, mime, status=200, cache="no-store", validate=False):
-        tag = etag(data) if validate else None
-        if tag and self.headers.get("If-None-Match") == tag:
+    def reply(self, data, mime, status=200, cache="no-store", tag=None):
+        # The CDN weakens the tag to W/"..." when it compresses a response.
+        if tag and self.headers.get("If-None-Match", "").removeprefix("W/") == tag:
             data = b""
             status = 304
         self.send_response(status)
@@ -130,75 +156,43 @@ class Handler(BaseHTTPRequestHandler):
             feed = self.server.feeds.get(key)
             ident = avatar_id(url.path)
             if url.path in self.server.files:
-                data, mime = self.server.files[url.path]
+                data, mime, tag = self.server.files[url.path]
                 cache = "public, max-age=86400" if url.path.startswith("/media/") else "no-cache"
-                self.reply(data, mime, cache=cache, validate=True)
+                self.reply(data, mime, cache=cache, tag=tag)
             elif url.path == "/healthz":
                 self.json({"status": "ok"})
-            elif self.server.frontend_only and (
-                (url.path in {"/api/live", "/api/stream"} and key in EVENTS) or ident
-            ):
-                path = f"/media/avatar/{ident}" if ident else f"{url.path}?event={key}"
-                self.forward(path, stream=url.path == "/api/stream")
             elif url.path == "/api/live" and feed:
                 self.json(feed.snapshot())
             elif url.path == "/api/stream" and feed and self.command == "GET":
                 self.stream(feed)
+            elif ident and self.server.frontend_only:
+                self.forward(url.path)
             elif ident:
                 self.avatar(ident)
             else:
                 self.json({"message": "ページがありません"}, 404)
+        except Unavailable:
+            self.json({"message": "集計サーバーに一時的に接続できません"}, 503)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
 
-    def forward(self, path, *, stream):
-        if stream and self.command != "GET":
-            self.json({"message": "GETで接続してください"}, 405)
-            return
-        snapshot = path.startswith("/api/live?")
+    def forward(self, path):
         headers = {}
-        if not snapshot and (tag := self.headers.get("If-None-Match")):
+        if tag := self.headers.get("If-None-Match"):
             headers["If-None-Match"] = tag
-        request = Request(DATA_ORIGIN + path, headers=headers,
-                          method="GET" if snapshot else self.command)
         try:
-            origin = urlopen(request, timeout=65)
+            origin = urlopen(Request(DATA_ORIGIN + path, headers=headers, method=self.command), timeout=20)
         except HTTPError as error:
             origin = error
         except (URLError, TimeoutError):
-            self.json({"message": "集計サーバーに一時的に接続できません"}, 503)
-            return
+            raise Unavailable from None
         with origin:
-            if snapshot and origin.status == 200:
-                # Keep the public feed aggregate-only while the collector is on an older deploy.
-                try:
-                    data = aggregate_only(origin.read())
-                except ValueError:
-                    self.json({"message": "集計データを読み取れません"}, 502)
-                    return
-                self.reply(data, "application/json; charset=utf-8")
-                return
             self.send_response(origin.status)
             for name in ("Content-Type", "Cache-Control", "Content-Length", "ETag", "X-Content-Type-Options"):
-                if stream and origin.status == 200 and name in {"Content-Length", "ETag"}:
-                    continue
                 if value := origin.headers.get(name):
                     self.send_header(name, value)
-            if stream:
-                self.send_header("X-Accel-Buffering", "no")
             self.end_headers()
-            if self.command == "HEAD" or origin.status == 304:
-                return
-            if stream and origin.status == 200:
-                for line in origin:
-                    if line.startswith(b"data: "):
-                        try:
-                            line = b"data: " + aggregate_only(line[6:]) + b"\n"
-                        except ValueError:
-                            return
-                    self.wfile.write(line)
-                    self.wfile.flush()
-            else:
+            if self.command != "HEAD" and origin.status != 304:
                 self.wfile.write(origin.read())
 
     def avatar(self, ident):
@@ -208,11 +202,12 @@ class Handler(BaseHTTPRequestHandler):
             item = self.server.store.avatar(ident)
             if item:
                 data = item[1]
-                self.reply(data, item[0], cache="public, max-age=86400, stale-while-revalidate=86400", validate=True)
+                self.reply(data, item[0], cache="public, max-age=86400, stale-while-revalidate=86400", tag=etag(data))
                 return
         self.reply(b"", "text/plain", status=404, cache="public, max-age=120")
 
     def stream(self, feed):
+        packet = feed.snapshot()
         self.connection.settimeout(20)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -221,38 +216,45 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         previous = None
         end = time.monotonic() + 180
+        last_write = 0
         while time.monotonic() < end:
-            packet = feed.snapshot()
             next_id = packet["revision"]
             if next_id != previous:
                 data = json.dumps(packet, ensure_ascii=False, separators=(",", ":"))
                 self.wfile.write(f"event: metrics\ndata: {data}\n\n".encode())
                 previous = next_id
-            else:
+                last_write = time.monotonic()
+            elif time.monotonic() - last_write >= HEARTBEAT:
                 self.wfile.write(b": heartbeat\n\n")
+                last_write = time.monotonic()
             self.wfile.flush()
             if packet["finished"] or not packet["studio"]:
                 return
             with feed.changed:
                 feed.changed.wait(timeout=5)
+            packet = feed.snapshot()
 
 
 if __name__ == "__main__":
     frontend_only = os.environ.get("AKUMA_FRONTEND_ONLY") == "1"
     with ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler) as server:
         server.frontend_only = frontend_only
-        server.files = {route: ((WEB / path).read_bytes(), mime) for route, (path, mime) in FILES.items()
-                        if (WEB / path).is_file()}
+        server.files = {}
+        for route, (path, mime) in FILES.items():
+            if (WEB / path).is_file():
+                data = (WEB / path).read_bytes()
+                server.files[route] = (data, mime, etag(data))
         if frontend_only:
-            server.feeds = {}
-            Thread(target=warm_avatars, name="avatar-cache", daemon=True).start()
+            server.feeds = {key: RemoteFeed(key) for key in PUBLIC}
+            threading.Thread(target=warm_avatars, name="avatar-cache", daemon=True).start()
         else:
             server.store = Store(os.environ.get("CACHE_PATH", "/tmp/akumagattai/cache.sqlite3"),
                                  os.environ.get("DATABASE_URL"))
             legacy_path = os.environ.get("STUDIO_RESULT_PATH", "/tmp/scratch-52214315/result.json")
-            server.feeds = {key: Feed(event, server.store, legacy_path if key == "trial" else None)
-                            for key, event in EVENTS.items()}
-            for feed in server.feeds.values():
+            feeds = {key: Feed(event, server.store, legacy_path if key == "trial" else None)
+                     for key, event in EVENTS.items()}
+            server.feeds = {key: feeds[key] for key in PUBLIC}
+            for feed in feeds.values():
                 feed.start()
         print(f"Akumagattai listening on {server.server_port}", flush=True)
         server.serve_forever()

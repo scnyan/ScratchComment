@@ -14,6 +14,7 @@ class Event:
     start: datetime
     end: datetime
     tentative: bool
+    hidden: bool = False  # Collected and stored, but never served by the site or its API
 
 
 def schedule(key, studio, start, end, tentative=False):
@@ -28,4 +29,7 @@ MAIN = schedule(
     os.environ.get("MAIN_END", "2027-01-01T03:00:00+09:00"),
     tentative=os.environ.get("MAIN_CONFIRMED") != "1",
 )
-EVENTS = {event.key: event for event in (TRIAL, MAIN)}
+CHRISTMAS = Event("christmas", 51999990, datetime.fromisoformat("2026-12-24T19:00:00+09:00"),
+                  datetime.fromisoformat("2026-12-24T21:00:00+09:00"), False, hidden=True)
+EVENTS = {event.key: event for event in (TRIAL, MAIN, CHRISTMAS)}
+PUBLIC = {key: event for key, event in EVENTS.items() if not event.hidden}

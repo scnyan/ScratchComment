@@ -281,6 +281,9 @@ class Feed:
                 if self.packet["finished"] or (self.roots is not None and time.monotonic() - self.last_saved >= 60):
                     durable = self._save()
                     if self.packet["finished"] and durable:
+                        today = self.packet["today"]
+                        print(f"Final result stored: {self.event.key} total={today['total']} "
+                              f"roots={today['roots']} replies={today['replies']}", flush=True)
                         return
             except (OSError, ValueError, KeyError, TypeError) as error:
                 print(f"Scratch refresh: {type(error).__name__}", flush=True)
