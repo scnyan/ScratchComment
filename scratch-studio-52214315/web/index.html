@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101015">
+<meta name="theme-color" content="#101933">
 <meta name="description" content="過疎スタとるる談所が一夜限りの雑談所に。お試し合併と年越し本番の企画案内・コメント集計。">
 <title>過疎スタ × るる談｜悪魔合体</title>
 <style>
@@ -24,46 +24,25 @@
     }
   } catch {}
 </script>
-<link rel="stylesheet" href="/style.css?v=campaign-design1">
+<link rel="stylesheet" href="/style.css?v=extend22">
 <script defer src="/app.js?v=extend22"></script>
-<script defer src="/opening.js?v=intro15" onerror="document.documentElement.classList.remove('opening-boot')"></script>
+<script defer src="/opening.js?v=intro14" onerror="document.documentElement.classList.remove('opening-boot')"></script>
 </head>
 <body>
 <a class="skip" href="#live">集計へ移動</a>
-<header class="site-header">
-  <div class="site-nav">
-    <a class="site-brand" href="#top"><span aria-hidden="true">×</span> 悪魔合体</a>
-    <nav aria-label="ページ内ナビゲーション">
-      <a href="#live">集計</a>
-      <a href="#studios">参加スタジオ</a>
-    </nav>
-  </div>
-</header>
-<main id="top">
+<main>
   <section class="campaign-hero" aria-labelledby="campaign-title">
     <div class="campaign-artwork">
-      <div class="campaign-copy">
-        <h1 id="campaign-title">過疎スタ <span>×</span> るる談</h1>
-        <img class="campaign-title-art" src="/media/campaign-title.webp" alt="悪魔合体" width="1536" height="864">
-        <p>ふたつの雑談スタジオが、ひとつに。</p>
-        <div class="hero-actions">
-          <a class="primary-link" id="hero-action" href="#live">コメント集計を見る <span aria-hidden="true">↓</span></a>
-          <button class="replay" id="replay-intro" type="button" aria-label="オープニングを再生"><span aria-hidden="true">▶</span> <span class="replay-label">オープニング</span></button>
-        </div>
-      </div>
-      <figure class="campaign-cover">
-        <img class="campaign-collab-art" src="/media/collab-hero.webp?v=2" alt="過疎スタとるる談のコラボビジュアル" width="1672" height="940" fetchpriority="high">
-      </figure>
+      <img class="campaign-title-art" src="/media/campaign-title.webp" alt="悪魔合体" width="1536" height="864" fetchpriority="high">
+      <img class="campaign-collab-art" src="/media/collab-hero.webp?v=2" alt="過疎スタとるる談のコラボビジュアル" width="1672" height="940">
     </div>
     <div class="hero-content">
-      <div class="event-controls" id="event-switch">
-        <nav class="segmented hero-switch" aria-label="集計イベント">
-          <a id="trial-tab" href="/?event=trial#event-switch" aria-current="page">お試し</a>
-          <a id="christmas-tab" href="/?event=christmas#event-switch">クリスマス</a>
-          <a id="main-tab" href="/?event=main#event-switch">年越し</a>
-        </nav>
-        <a class="chart-link" href="#activity">時間帯別グラフ <span aria-hidden="true">↓</span></a>
-      </div>
+      <h1 id="campaign-title">過疎スタ <span>×</span> るる談</h1>
+      <nav class="segmented hero-switch" aria-label="集計イベント">
+        <a id="trial-tab" href="/?event=trial" aria-current="page">お試し</a>
+        <a id="christmas-tab" href="/?event=christmas">クリスマス</a>
+        <a id="main-tab" href="/?event=main">年越し</a>
+      </nav>
       <div class="showcase">
         <div class="hero-score">
           <div class="countdown" id="countdown" aria-labelledby="countdown-label">
@@ -111,6 +90,11 @@
             </ol>
           </section>
         </div>
+      </div>
+      <div class="hero-actions">
+        <a class="primary-link" id="hero-action" href="#live">集計を見る <span aria-hidden="true">↓</span></a>
+        <a class="chart-link" href="#activity">時間帯別グラフ <span aria-hidden="true">↓</span></a>
+        <button class="replay" id="replay-intro" type="button" title="オープニングを再生" aria-label="オープニングを再生"><span aria-hidden="true">▶</span></button>
       </div>
     </div>
   </section>
@@ -215,7 +199,6 @@
   </div>
 </main>
 <dialog id="opening" class="opening" aria-label="悪魔合体のオープニング">
-  <button class="opening-skip" type="button" autofocus>スキップ <span aria-hidden="true">→</span></button>
   <div class="opening-stage" aria-hidden="true">
     <div class="opening-panel opening-kaso" data-cover="/media/kaso-studio.webp?v=3"><span>過疎スタ</span></div>
     <div class="opening-panel opening-ruru" data-cover="/media/ruru-studio.webp?v=3"><span>るる談所</span></div>
