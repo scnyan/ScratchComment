@@ -213,6 +213,7 @@
     }
 
     opening.addEventListener("cancel",event=>{event.preventDefault();stop();});
+    opening.querySelector(".opening-skip").addEventListener("click",stop);
     replay.addEventListener("click",play);
     function motionChanged() {
         replay.hidden=motion.matches;
