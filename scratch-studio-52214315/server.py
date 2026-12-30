@@ -4,6 +4,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -30,12 +31,38 @@ FILES = {
     "/media/weekly-cast.json": ("media/weekly-cast.json", "application/json; charset=utf-8"),
     "/media/avatar/171991532": ("media/avatar-171991532.webp", "image/webp"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/media/dawn-sky-wide.webp": ("media/dawn-sky-wide.webp", "image/webp"),
+    "/media/dawn-sky-tall.webp": ("media/dawn-sky-tall.webp", "image/webp"),
+    "/media/dawn-land-wide.webp": ("media/dawn-land-wide.webp", "image/webp"),
+    "/media/dawn-land-tall.webp": ("media/dawn-land-tall.webp", "image/webp"),
+    "/media/dawn-night-wide.webp": ("media/dawn-night-wide.webp", "image/webp"),
+    "/media/dawn-night-tall.webp": ("media/dawn-night-tall.webp", "image/webp"),
+    "/media/forest-lit-wide.webp": ("media/forest-lit-wide.webp", "image/webp"),
+    "/media/forest-lit-tall.webp": ("media/forest-lit-tall.webp", "image/webp"),
+    "/media/forest-night-wide.webp": ("media/forest-night-wide.webp", "image/webp"),
+    "/media/forest-night-tall.webp": ("media/forest-night-tall.webp", "image/webp"),
+    "/media/run-neko-1.png": ("media/run-neko-1.png", "image/png"),
+    "/media/run-neko-2.png": ("media/run-neko-2.png", "image/png"),
+    "/media/run-tera-1.png": ("media/run-tera-1.png", "image/png"),
+    "/media/run-tera-2.png": ("media/run-tera-2.png", "image/png"),
+    "/media/run-rin-1.png": ("media/run-rin-1.png", "image/png"),
+    "/media/run-rin-2.png": ("media/run-rin-2.png", "image/png"),
+    "/run.js": ("run.js", "text/javascript; charset=utf-8"),
+    "/scene.js": ("scene.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     **{f"/media/{name}.webp": (f"media/{name}.webp", "image/webp") for name in (
         "kaso-studio", "ruru-studio", "campaign", "collab-hero", "campaign-title",
+        "title-ink", "title-order", "brush-stroke",
         *(f"{group}-weekly-{index}" for group in ("kaso", "ruru") for index in range(5))
     )},
 }
+
+
+def default_event(now=None):
+    """What is on now, else what comes next, else what ended last. app.js does the same."""
+    now = now or datetime.now(timezone.utc)
+    ordered = sorted(EVENTS.values(), key=lambda event: event.start)
+    return next((event.key for event in ordered if now < event.end), ordered[-1].key)
 
 
 class Unavailable(Exception):
@@ -154,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             url = urlsplit(self.path)
-            key = parse_qs(url.query).get("event", ["trial"])[0]
+            key = parse_qs(url.query).get("event", [None])[0] or default_event()
             feed = self.server.feeds.get(key)
             ident = avatar_id(url.path)
             if url.path in self.server.files:

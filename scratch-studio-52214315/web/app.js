@@ -14,13 +14,19 @@ const schedules = {
         tentative: false, ranked: true, label: "お試し合併"},
     christmas: {studio: 51999990, start: "2026-12-24T19:00:00+09:00", end: "2026-12-24T22:00:00+09:00",
         tentative: false, ranked: false, label: "クリスマス"},
-    main: {studio: null, start: "2026-12-31T18:00:00+09:00", end: "2027-01-01T03:00:00+09:00",
-        tentative: true, ranked: false, label: "年越し本番"},
+    main: {studio: 52286070, start: "2026-12-31T18:00:00+09:00", end: "2027-01-01T18:00:00+09:00",
+        tentative: false, ranked: false, label: "年越し本番"},
 };
 const requested = new URLSearchParams(location.search).get("event");
-const eventKey = Object.hasOwn(schedules, requested) ? requested : "trial";
+// Without ?event=: what is on now, else what comes next, else what ended last. server.py does the same.
+function defaultEvent(now = Date.now()) {
+    const list = Object.entries(schedules).map(([key, item]) => ({key, start: Date.parse(item.start), end: Date.parse(item.end)}))
+        .sort((a, b) => a.start - b.start);
+    return (list.find(item => now < item.end) ?? list.at(-1)).key;
+}
+const eventKey = Object.hasOwn(schedules, requested) ? requested : defaultEvent();
 const query = "?event=" + eventKey;
-let startMinutes = 18 * 60;
+let startMinutes = Number(schedules[eventKey].start.slice(11, 13)) * 60 + Number(schedules[eventKey].start.slice(14, 16));
 let eventHours = 0;
 const number = value => format.format(value);
 const easing = "cubic-bezier(.18,.72,.21,1)";
@@ -29,6 +35,7 @@ let current;
 let shown = null;
 let selectedHour = null;
 let chartSignature = "";
+let centredHour = null;
 let lastDigits = "";
 let fetching = false;
 let lastPacket = 0;
@@ -85,6 +92,20 @@ function counter(value, direction = 1) {
     lastDigits = next;
 }
 
+function paintSummary(day, waiting, start, end) {
+    const share = day && day.total ? Math.round(100 * day.roots / day.total) : 50;
+    $("ratio").firstElementChild.style.width = share + "%";
+    $("roots-share").textContent = day?.total ? share + "%" : "";
+    $("replies-share").textContent = day?.total ? 100 - share + "%" : "";
+    const max = Math.max(0, ...(day?.hours ?? []));
+    $("fact-peak").textContent = max ? rangeLabel(day.hours.indexOf(max)) : "—";
+    const minutes = (Math.min(Date.now(), end) - start) / 60000;
+    $("fact-pace").textContent = day?.total && minutes >= 1 ? new Intl.NumberFormat("ja-JP", {maximumFractionDigits: 1})
+        .format(day.total / minutes) + "件" : "—";
+    $("fact-people-box").hidden = !ranked;
+    if (ranked) $("fact-people").textContent = day?.posts.length ? number(day.posts.length) + "人" : "—";
+}
+
 const timeLabel = minutes => {
     const local = (minutes + startMinutes) % 1440;
     return String(Math.floor(local / 60)).padStart(2, "0") + ":" + String(local % 60).padStart(2, "0");
@@ -95,9 +116,52 @@ const hourBars = [];
 const hourRows = [];
 
 function chooseHour(hour) {
-    if (hour < 0 || hour >= eventHours) return;
+    if (hour < 0 || hour >= eventHours || hour === selectedHour) return;
     selectedHour = hour;
     render();
+}
+
+function niceStep(max) {
+    const rough = Math.max(1, max) / 4;
+    const power = 10 ** Math.floor(Math.log10(rough));
+    return Math.max(1, [1, 2, 2.5, 5, 10].find(step => step * power >= rough) * power);
+}
+
+function paintScale(max, limit) {
+    const step = niceStep(max);
+    chart.style.setProperty("--grid", 100 * step / limit + "%");
+    const marks = [];
+    for (let value = 0; value <= limit; value += step) {
+        const mark = document.createElement("span");
+        mark.textContent = number(value);
+        mark.style.bottom = 100 * value / limit + "%";
+        marks.push(mark);
+    }
+    $("scale").replaceChildren(...marks);
+}
+
+function paintQuarters(day, hour, waiting) {
+    const buckets = day.quarters?.slice(hour * 4, hour * 4 + 4) ?? [];
+    $("quarters").hidden = waiting || buckets.length < 4;
+    if ($("quarters").hidden) return;
+    const top = Math.max(1, ...day.quarters.map(([root, reply]) => root + reply));
+    if (!$("quarters").children.length) {
+        for (let i = 0; i < 4; i++) {
+            const item = document.createElement("li");
+            const bar = document.createElement("i");
+            bar.setAttribute("aria-hidden", "true");
+            bar.append(document.createElement("b"), document.createElement("b"));
+            item.append(document.createElement("span"), document.createElement("strong"), bar);
+            $("quarters").append(item);
+        }
+    }
+    Array.from($("quarters").children).forEach((item, index) => {
+        const [root, reply] = buckets[index];
+        item.children[0].textContent = timeLabel(hour * 60 + index * 15) + "〜";
+        item.children[1].textContent = number(root + reply);
+        item.style.setProperty("--r", 100 * root / top + "%");
+        item.style.setProperty("--p", 100 * reply / top + "%");
+    });
 }
 
 function buildChart(hours, start) {
@@ -120,9 +184,13 @@ function buildChart(hours, start) {
         amount.className = "hour-value";
         amount.setAttribute("aria-hidden", "true");
         bar.append(...segments, amount);
+        bar.style.setProperty("--n", hour);
+        bar.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") chooseHour(hour); });
         const tick = document.createElement("span");
         tick.className = "hour-tick";
-        tick.textContent = hourLabel(hour);
+        const minute = document.createElement("small");
+        [tick.textContent, minute.textContent] = [hourLabel(hour).slice(0, 2), hourLabel(hour).slice(2)];
+        tick.append(minute);
         $("chart-labels").append(tick);
         bar.addEventListener("click", () => chooseHour(hour));
         bar.addEventListener("keydown", event => {
@@ -172,10 +240,12 @@ function chartFor(day, partial, waiting = false) {
 
     chart.dataset.empty = String(max === 0);
     chart.dataset.waiting = String(waiting || partial);
-    $("peak").textContent = max > 0 ? "最多 " + rangeLabel(peak) + " · " + number(max) + "件"
+    $("peak").textContent = max > 0 ? rangeLabel(peak) + "がいちばん多く、" + number(max) + "件でした"
         : waiting ? "開始前 · 60分ごとの集計枠" : partial ? "時間帯を集計中" : "投稿はまだありません";
     $("chart-legend").hidden = !hasDetail;
-    const limit = Math.max(1,max)/.82;
+    const limit = Math.max(1,max)/.86;
+    paintScale(max, limit);
+    paintQuarters(day, hour, waiting);
     for (const [index, {bar, segments, amount}] of hourBars.entries()) {
         const count = hours[index];
         const roots = rootCounts[index];
@@ -183,6 +253,8 @@ function chartFor(day, partial, waiting = false) {
         bar.classList.toggle("no-breakdown", !hasDetail);
         bar.setAttribute("aria-pressed",String(index===hour));
         bar.setAttribute("aria-label",rangeLabel(index) + "、" + number(count) + "件");
+        bar.dataset.peak = String(max > 0 && index === peak);
+        $("chart-labels").children[index].classList.toggle("on", index === hour);
         bar.style.setProperty("--total-height",100*count/limit+"%");
         amount.textContent = (waiting || partial) && count === 0 ? "–" : number(count);
         [roots,replies].forEach((part,segment)=>segments[segment].style.setProperty("--height",100*part/limit+"%"));
@@ -190,10 +262,16 @@ function chartFor(day, partial, waiting = false) {
         hourRows[index].forEach((cell,col)=>cell.textContent=cells[col]);
     }
 
+    if (hour !== centredHour) {                       // a full day is wider than a phone: keep the chosen hour in view
+        centredHour = hour;
+        const scroller = chart.closest(".chart-scroll"), {bar} = hourBars[hour];
+        const left = bar.offsetLeft + bar.offsetWidth / 2 - scroller.clientWidth / 2;
+        if (scroller.scrollWidth > scroller.clientWidth) scroller.scrollTo({left, behavior: reduced.matches ? "auto" : "smooth"});
+    }
     $("hour-title").textContent = rangeLabel(hour);
     $("hour-summary").textContent = waiting ? "この時間の集計はまだ始まっていません。"
-        : "合計 " + number(hours[hour]) + "件" + (hasDetail
-            ? " ・ 親コメント " + number(rootCounts[hour]) + "件 ・ 返信 " + number(hours[hour]-rootCounts[hour]) + "件" : "");
+        : "合計\u00a0" + number(hours[hour]) + "件" + (hasDetail
+            ? "　親コメント\u00a0" + number(rootCounts[hour]) + "件　返信\u00a0" + number(hours[hour]-rootCounts[hour]) + "件" : "");
     $("hour-prev").disabled = hour === 0;
     $("hour-next").disabled = hour === eventHours - 1;
 }
@@ -280,7 +358,8 @@ function paintRanking(parent, entries, partial, separateDay) {
         count.title = entry.roots === undefined ? entry.count + "件の返信を獲得" :
             "親コメント " + entry.roots + "・返信 " + (entry.count - entry.roots);
         row.dataset.top = String(entry.rank <= 3);
-        row.style.setProperty("--share", 100 * entry.count / top + "%");
+        row.dataset.name = entry.name.toLowerCase();
+        row.style.setProperty("--share", 100 * entry.count / top);
         const move = previous ? previous.rank - entry.rank : 0;
         if (move || !previous || previous.countValue !== entry.count) {
             change.textContent = move ? (move > 0 ? "↑" : "↓") + Math.abs(move) : previous ? "–" : "";
@@ -305,6 +384,7 @@ function paintRanking(parent, entries, partial, separateDay) {
     const scroll = parent.scrollTop;
     parent.replaceChildren(fragment);
     parent.scrollTop = separateDay ? 0 : scroll;
+    filterRanks();
     if (parent.contains(focused)) focused.focus({preventScroll: true});
     parent.entries = next;
     let index = 0;
@@ -331,6 +411,7 @@ function updateCountdown(now = Date.now()) {
     const total = Math.max(0, Math.ceil((start - now) / 1000));
     const upcoming = total > 0;
     $("countdown").hidden = !upcoming;
+    $("hero-total-box").hidden = upcoming;
     if (upcoming) {
         const days = Math.floor(total / 86400);
         $("countdown-days").hidden = days === 0;
@@ -344,6 +425,7 @@ function updateCountdown(now = Date.now()) {
             digit.setAttribute("aria-label",label);
         }
     }
+    paintDock(upcoming, total);
     const crossedStart = previousUpcoming === true && !upcoming;
     previousUpcoming = upcoming;
     return crossedStart;
@@ -377,7 +459,7 @@ function paintShowcase(data) {
         const entry = data?.posts[index];
         const id = entry?.id ?? null;
         if (id !== row.previousId) {
-            row.avatar.replaceChildren(entry ? avatarFor(entry.id,entry.name) : document.createTextNode("–"));
+            row.avatar.replaceChildren(...(entry ? [avatarFor(entry.id,entry.name)] : []));
             const name = document.createElement(entry ? "a" : "span");
             name.className = "podium-name";
             if (entry) {
@@ -416,14 +498,19 @@ function render() {
     const partial = !waiting && !report.ready;
     updateCountdown(now);
     paintShowcase(!waiting && (report.ready || report.finished) ? active : null);
-    $("window-range").textContent = (report.tentative ? "予定 · " : "") + range;
-    $("event-data").hidden = false;
-    $("prelive").hidden = !waiting;
-    $("prelive-state").textContent = report.studio ? "開始前" : "発表待ち";
-    $("prelive-copy").textContent = report.studio
-        ? "開始時刻から集計。投稿が入ると" + (ranked ? "ランキング" : "件数とグラフ") + "に表示されます。"
-        : "特設スタジオの発表後に、このページで集計します。";
-    $("pending").hidden = Boolean(report.studio);
+    $("window-range").textContent = range + (report.tentative ? "（予定）" : "");
+    $("hero-range").textContent = $("window-range").textContent;
+    document.body.classList.toggle("loading", !waiting && !current);
+    $("event-data").hidden = waiting;
+    $("pending").hidden = !waiting;
+    if (waiting) {
+        $("pending-title").textContent = initialSchedule.label + (report.studio ? "はまもなく始まります" : "の案内待ち");
+        $("pending-message").textContent = report.studio ? "開始時刻になると、このページで集計が始まります。"
+            : "開催時刻と特設スタジオは、主催者の発表後に更新します。";
+        $("pending-link").hidden = Boolean(report.studio);
+        loadPast();
+    }
+    paintSummary(waiting ? null : active, waiting, start, end);
     const eventLink = $("event-link");
     eventLink.hidden = !report.studio;
     if (report.studio) eventLink.href = "https://scratch.mit.edu/studios/" + report.studio + "/comments/";
@@ -436,10 +523,11 @@ function render() {
     else if (report.error) label = "Scratchから再取得中";
     else if (now >= end) label = "最終集計中";
     else if (partial || stale) label = "集計を更新中";
-    state.dataset.mode = waiting ? "waiting" : label === "ライブ集計中" || report.finished ? "live" : "loading";
+    state.dataset.mode = waiting ? "waiting" : report.finished ? "finished" : label === "ライブ集計中" ? "live" : "loading";
     state.lastElementChild.textContent = label;
+    $("hero-status").dataset.mode = state.dataset.mode;
+    $("hero-status").lastElementChild.textContent = label;
     $("rank-date").textContent = waiting ? "まだ順位はありません" : range;
-    $("shown-date").textContent = "60分ごと · 日本時間";
     if (!active) {
         $("counter").replaceChildren(document.createTextNode("—"));
         lastDigits = "";
@@ -461,6 +549,7 @@ function render() {
         lastDigits = "";
         delete $("counter").dataset.digits;
     } else {
+        showDelta(active.total - Number(lastDigits.replaceAll(",","")), lastDigits !== "" && shown === marker);
         counter(active.total, active.total >= Number(lastDigits.replaceAll(",","")) ? 1 : -1);
     }
     $("roots").textContent = waiting ? "–" : number(active.roots);
@@ -491,8 +580,10 @@ async function refresh() {
         if (response.ok) receive(await response.json());
     } catch {
         if (!current) {
-            $("status").dataset.mode = "loading";
-            $("status").lastElementChild.textContent = "サーバー起動待ち";
+            for (const id of ["status", "hero-status"]) {
+                $(id).dataset.mode = "loading";
+                $(id).lastElementChild.textContent = "サーバー起動待ち";
+            }
         }
     } finally {
         fetching = false;
@@ -504,6 +595,9 @@ for (const button of document.querySelectorAll(".rank-select button")) {
         $("rank-panels").dataset.view = button.dataset.rank;
         for (const option of button.parentElement.children)
             option.setAttribute("aria-pressed", String(option === button));
+        const rows = Array.from($(button.dataset.rank === "posts" ? "post-rank" : "reply-rank").children).slice(0, 10);
+        rows.forEach((row, index) => animate(row, [{transform: "translateX(14px)", opacity: 0}, {transform: "none", opacity: 1}],
+            {duration: 340, delay: index * 22, easing, fill: "backwards"}));
     });
 }
 
@@ -534,8 +628,165 @@ for (const key of Object.keys(schedules)) {
 }
 $("event-label").textContent = initialSchedule.label;
 if (!ranked) {
-    document.querySelector(".hero-leaders").hidden = true;
     $("rankings").hidden = true;
-    document.querySelector(".showcase").classList.add("unranked");
+    $("dock-rank").hidden = true;
 }
+
+/* ---------- Ranking: show everyone, find one person ---------- */
+function filterRanks() {
+    const term = $("find").value.trim().toLowerCase();
+    for (const grid of [$("post-rank"), $("reply-rank")]) {
+        let found = 0;
+        for (const row of grid.querySelectorAll(".rank")) {
+            row.hidden = term !== "" && !row.dataset.name.includes(term);
+            found += !row.hidden;
+        }
+        grid.nextElementSibling.hidden = term === "" || found > 0;
+    }
+    const open = $("rank-more").getAttribute("aria-expanded") === "true";
+    $("rank-panels").classList.toggle("open", open || term !== "");
+    $("rank-more").hidden = term !== "" || Math.max($("post-rank").children.length, $("reply-rank").children.length) <= 10;
+}
+$("find").addEventListener("input", filterRanks);
+$("rank-more").addEventListener("click", () => {
+    const open = $("rank-more").getAttribute("aria-expanded") !== "true";
+    $("rank-more").setAttribute("aria-expanded", String(open));
+    $("rank-more").firstElementChild.textContent = open ? "10位までに戻す" : "全員の順位を見る";
+    filterRanks();
+    if (open) {
+        for (const grid of [$("post-rank"), $("reply-rank")])
+            Array.from(grid.children).slice(10, 24).forEach((row, index) => animate(row,
+                [{transform: "translateY(-10px)", opacity: 0}, {transform: "none", opacity: 1}],
+                {duration: 320, delay: index * 24, easing, fill: "backwards"}));
+    } else $("rankings").scrollIntoView();
+});
+
+/* ---------- Live arrivals ---------- */
+function showDelta(amount, known) {
+    if (!known || amount <= 0) return;
+    $("delta").textContent = "+" + number(amount);
+    animate($("delta"), [{opacity: 0, transform: "translateY(12px)"}, {opacity: 1, transform: "none", offset: .16},
+        {opacity: 1, transform: "none", offset: .7}, {opacity: 0, transform: "translateY(-10px)"}], {duration: 2400, easing});
+}
+
+/* ---------- Results of the earlier evenings, offered while the next one is awaited ---------- */
+let pastLoaded = false;
+function loadPast() {
+    if (pastLoaded) return;
+    pastLoaded = true;
+    for (const node of document.querySelectorAll("[data-past]")) {
+        const key = node.dataset.past;
+        node.parentElement.hidden = key === eventKey || Date.parse(schedules[key].end) > Date.now();
+        if (node.parentElement.hidden) continue;
+        fetch("/api/live?event=" + key).then(response => response.ok ? response.json() : null).then(packet => {
+            if (packet?.today) {
+                slideNumber(node, number(packet.today.total) + "件");
+                node.setAttribute("aria-label", number(packet.today.total) + "件");
+            }
+        }).catch(() => {});
+    }
+}
+
+/* ---------- Dock: appears once the hero has left ---------- */
+function paintDock(upcoming, seconds) {
+    const pad = value => String(value).padStart(2, "0");
+    $("dock-label").textContent = initialSchedule.label + (upcoming ? "まで" : "");
+    $("dock-value").textContent = upcoming
+        ? (seconds >= 86400 ? Math.floor(seconds / 86400) + "日 " : "") + pad(Math.floor(seconds / 3600) % 24) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60)
+        : current?.today ? number(current.today.total) + "件" : "";
+}
+const hero = document.querySelector(".hero");
+new IntersectionObserver(([entry]) => {
+    hero.classList.toggle("away", !entry.isIntersecting);
+}).observe(hero);
+const dockLinks = Array.from(document.querySelectorAll(".dock nav a"));
+let scrollQueued = false;
+function onScroll() {
+    scrollQueued = false;
+    const past = hero.getBoundingClientRect().bottom < 60;
+    $("dock").classList.toggle("on", past);
+    $("dock").inert = !past;
+    if (!past) return;
+    const room = document.documentElement.scrollHeight - innerHeight;
+    $("dock").style.setProperty("--read", room > 0 ? Math.min(1, scrollY / room) : 0);
+    let here = null;
+    for (const link of dockLinks) {
+        const target = document.querySelector(link.hash);
+        if (target.offsetParent && target.getBoundingClientRect().top < innerHeight * .4) here = link;
+    }
+    for (const link of dockLinks) {
+        link.classList.toggle("here", link === here);
+        link.hidden = !document.querySelector(link.hash).offsetParent;
+    }
+}
+addEventListener("scroll", () => {
+    if (!scrollQueued) { scrollQueued = true; requestAnimationFrame(onScroll); }
+}, {passive: true});
+addEventListener("resize", onScroll);
+
+/* ---------- Buttons take ink from the pressed moment until the action lands ---------- */
+document.addEventListener("click", event => {
+    const button = event.target.closest(".button");
+    if (button) {
+        button.classList.add("inked");
+        setTimeout(() => button.classList.remove("inked"), 420);
+    }
+    const tab = event.target.closest(".tabs a");
+    if (tab && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        for (const other of tab.parentElement.children) other.removeAttribute("aria-current");
+        tab.classList.add("going");
+    }
+});
+addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+
+/* ---------- The bulbs drawn in the illustration, lit one after another ---------- */
+const bulbs = [[6, 17, 6], [20.8, 15.5, 5.5], [23.5, 20.2, 4], [27, 22.9, 5.5], [31.3, 18.7, 5], [18.5, 18.4, 4], [14.3, 24.2, 3.6], [11.4, 22.3, 3.6],
+    [41.3, 21.4, 4], [45.1, 14.6, 3.6], [47.7, 15.2, 3.6], [50.3, 20.7, 4], [50.4, 25.5, 3.6], [43.8, 28.8, 4], [47.9, 29.8, 3.8], [56.2, 16.6, 5]];
+bulbs.forEach(([x, y, size], index) => {
+    const bulb = document.createElement("i");
+    bulb.style.cssText = `left:${x}%;top:${y}%;--s:${size * .9}cqw;--t:${4.2 + index * 7 % 5 * .7}s;--d:${-(index * 1.37 % 5)}s`;
+    $("lights").append(bulb);
+});
+
+/* ---------- The chart plays the night once when first seen, and again when nobody touches it ---------- */
+const chartBox = $("chart");
+let chartVisible = false, idleTimer, idleWalk, beforeIdle = null;
+if (!reduced.matches) chartBox.classList.add("unseen");
+new IntersectionObserver(([entry]) => {
+    chartVisible = entry.isIntersecting;
+    if (chartVisible && chartBox.classList.contains("unseen")) {
+        chartBox.classList.add("rising");
+        requestAnimationFrame(() => chartBox.classList.remove("unseen"));
+        setTimeout(() => chartBox.classList.remove("rising"), 1700);
+    }
+    rest();
+}, {threshold: .35}).observe(chartBox);
+function rest() {
+    clearTimeout(idleTimer);
+    if (idleWalk) {
+        clearInterval(idleWalk);
+        idleWalk = undefined;
+        selectedHour = beforeIdle;
+        render();
+    }
+    if (reduced.matches || !chartVisible || !current?.finished) return;
+    idleTimer = setTimeout(() => {
+        if (document.hidden || chart.contains(document.activeElement) && document.activeElement.matches(":focus-visible")) return;
+        beforeIdle = selectedHour;
+        let hour = 0;
+        chooseHour(hour);
+        idleWalk = setInterval(() => {
+            if (++hour < eventHours) chooseHour(hour);
+            else rest();
+        }, 1500);
+    }, 14000);
+}
+for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"])
+    addEventListener(type, rest, {passive: true});
+
+/* ---------- Loading says what is happening ---------- */
+setTimeout(() => { if (!current) $("loader-text").textContent = "集計サーバーを起こしています。1分ほどかかることがあります"; }, 6000);
+setTimeout(() => { if (!current) $("loader-text").textContent = "まだつながりません。このまま自動でつなぎ直します"; }, 75000);
+
 render();
+onScroll();

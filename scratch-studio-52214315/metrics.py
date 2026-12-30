@@ -94,6 +94,16 @@ class ScratchSource:
         self.throttle = threading.Lock()
 
     def page(self, offset, root=0):
+        # A day-long event needs thousands of requests per scan; one dropped connection must not void them all.
+        for wait in (1, 4, None):
+            try:
+                return self._page(offset, root)
+            except OSError as error:
+                if wait is None or (isinstance(error, HTTPError) and error.code < 500 and error.code != 429):
+                    raise
+                time.sleep(wait)
+
+    def _page(self, offset, root):
         with self.throttle:
             delay = self.next_request - time.monotonic()
             if delay > 0:
@@ -119,9 +129,9 @@ class ScratchSource:
 
 SETTLE = timedelta(minutes=2)
 INTERVAL = 12
-MAX_PAGES = 600
+MAX_PAGES = 5000  # 200,000 comments; the nine-hour trial had about 15,000 root comments
 ROOT_LOOKBACK = timedelta(days=8)
-REPLY_REFRESH_SECONDS = 180
+REPLY_REFRESH_SECONDS = 1800  # Threads whose reply count changed are always read again
 RECONCILE_INTERVAL = 120
 LIVE_ROOT_OVERLAP = timedelta(minutes=1)
 
