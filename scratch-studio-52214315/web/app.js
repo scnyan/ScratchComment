@@ -486,7 +486,7 @@ function paintShowcase(data) {
 
 // The running clock belongs to a running count; a finished event shows when it ended
 function paintClock(now) {
-    $("clock").textContent = current?.finished ? eventFormat.format(Date.parse(current.end)) + " 終了"
+    $("clock").textContent = current?.finished ? eventFormat.format(Date.parse(current.end)) + " JST"
         : clockFormat.format(now) + " JST";
 }
 

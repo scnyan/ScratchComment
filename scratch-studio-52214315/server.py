@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
 from event_data import EVENTS
-from metrics import Feed
+from metrics import Feed, summarize
 from storage import Store, avatar_id, etag
 
 WEB = Path(__file__).with_name("web")
@@ -73,6 +73,7 @@ class RemoteFeed:
     """Share one copy of the collector's snapshot between all viewers of the public site."""
 
     def __init__(self, key):
+        self.event = EVENTS[key]
         self.url = f"{DATA_ORIGIN}/api/live?event={key}"
         self.guard = threading.Lock()
         self.changed = threading.Condition()
@@ -87,6 +88,10 @@ class RemoteFeed:
                         packet = json.load(response)
                     packet.pop("recent_comments", None)
                     packet.pop("comments_ready", None)
+                    event = self.event
+                    if event.studio and not packet["studio"]:   # A collector from before the venue was announced
+                        packet.update(studio=event.studio, start=event.start.isoformat(), end=event.end.isoformat(),
+                                      tentative=event.tentative, today=summarize({}, {}, event, event.end))
                     idle = packet["finished"] or not packet["studio"]
                     self.packet = packet
                 except (OSError, ValueError, KeyError, TypeError, AttributeError):
