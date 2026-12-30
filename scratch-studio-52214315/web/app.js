@@ -743,7 +743,25 @@ document.addEventListener("click", event => {
         for (const other of tab.parentElement.children) other.removeAttribute("aria-current");
         tab.classList.add("going");
     }
+    // Moving to another count: darken first, so that the next page starts where this one ended
+    const turn = event.target.closest('a[href^="/?event="]');
+    if (turn && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        document.documentElement.classList.add("veiled");
+        setTimeout(() => location.assign(turn.href), reduced.matches ? 0 : 230);
+        setTimeout(() => document.documentElement.classList.remove("veiled"), 15000);
+    }
 });
+
+/* ---------- The veil lifts once: when the count and the picture under it are both ready ---------- */
+const picturesReady = Promise.all(Array.from(document.querySelectorAll(".hero-art img, .hero-title img"), image => image.decode().catch(() => {})));
+const countReady = new Promise(resolve => {
+    const look = () => document.body.classList.contains("loading") ? setTimeout(look, 40) : resolve();
+    look();
+});
+Promise.all([picturesReady, countReady]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!document.documentElement.classList.contains("opening-boot")) document.documentElement.classList.remove("veiled");
+})));
 addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 
 /* ---------- The bulbs drawn in the illustration, lit one after another ---------- */

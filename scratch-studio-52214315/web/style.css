@@ -262,11 +262,12 @@ a.who:hover {text-decoration:underline}
 .past small {display:block;color:var(--muted);font-size:14px;font-weight:500}
 .past strong {font:700 30px/1 var(--digits);font-variant-numeric:tabular-nums}
 .loader {display:none}
-.loading .loader {display:grid;justify-items:center;align-content:center;gap:18px;min-height:380px;padding:24px;border-radius:12px;background:var(--surface);text-align:center}
+.loading .loader {display:grid;justify-items:center;align-content:center;gap:22px;min-height:380px;padding:24px;border-radius:12px;background:var(--surface);text-align:center}
 .loading #event-data > :not(.loader) {display:none}
-.loader .brush {position:relative;width:min(300px,70vw);background:var(--line)}
-.loader .brush::after,.opening-wait::after {content:"";position:absolute;inset:0;background:var(--ink);animation:write 2.4s cubic-bezier(.5,.05,.2,1) infinite}
-@keyframes write {0% {clip-path:inset(0 100% 0 0)} 55%,72% {clip-path:inset(0 0 0 0);opacity:1} 100% {clip-path:inset(0 0 0 0);opacity:0}}
+.hero-foot {transition:opacity .7s .1s,transform .8s .1s var(--ease)}
+.veiled .hero-foot {opacity:0;transform:translateY(14px)}
+#event-data > :not(.loader),#pending {animation:arrive .6s var(--ease)}
+@keyframes arrive {from {opacity:0;transform:translateY(10px)}}
 
 /* ---------- Studios and credits ---------- */
 .studio-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:18px 0 10px}
@@ -285,18 +286,20 @@ a.who:hover {text-decoration:underline}
 
 /* ---------- Opening ---------- */
 .opening-active {overflow:hidden}
-.opening {width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#030306;color:var(--ink)}
+/* On a phone the address bar slides away and uncovers more page than 100% of the viewport:
+   the film is as tall as the screen can get, and the page behind it stays dark until it is due. */
+.opening-cover,.opening-cover body {background:#030306}
+.opening-cover:not(.opening-warm) body > :not(dialog) {visibility:hidden!important}
+.opening-cover main {opacity:.004}
+.opening {position:fixed;inset:0 0 auto;width:100%;height:100%;height:max(100%,100lvh);max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:#030306;color:var(--ink);transition:opacity .4s ease}
 .opening.playing {background:none}
+.opening.fading {opacity:0}
 .opening::backdrop {background:none}
 .opening canvas {position:absolute;inset:0;width:100%;height:100%}
 .opening:not(.playing) canvas {visibility:hidden}
-.opening-name {position:absolute;top:50%;margin-top:-.8em;font-size:clamp(22px,4vw,54px);font-weight:900;opacity:0;text-shadow:0 0 18px #030306,0 0 6px #030306}
-.opening-name:nth-of-type(1) {left:9vw}
-.opening-name:nth-of-type(2) {right:9vw}
-.opening-wait {position:absolute;top:50%;left:50%;width:min(220px,46vw);margin:-28px 0 0 max(-110px,-23vw);background:#1d1e2a;opacity:0;animation:appear .3s .5s both}
+.leaving ~ main,main:has(~ .leaving) {animation:appear .5s both}
 .playing .opening-wait {display:none}
-@keyframes appear {to {opacity:1}}
-.opening-skip {position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#0b0d1cb0;color:var(--ink);font-size:14px;font-weight:700}
+.opening-skip {position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(100svh - 44px - max(18px,env(safe-area-inset-bottom)));min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#0b0d1cb0;color:var(--ink);font-size:14px;font-weight:700}
 .opening-skip {transition:opacity .25s}
 .leaving .opening-skip {opacity:0}
 .opening-skip:hover {background:var(--raised)}
