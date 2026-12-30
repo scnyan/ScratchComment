@@ -504,9 +504,8 @@ function render() {
     $("event-data").hidden = waiting;
     $("pending").hidden = !waiting;
     if (waiting) {
-        $("pending-title").textContent = initialSchedule.label + (report.studio ? "はまもなく始まります" : "の案内待ち");
-        $("pending-message").textContent = report.studio ? "開始時刻になると、このページで集計が始まります。"
-            : "開催時刻と特設スタジオは、主催者の発表後に更新します。";
+        $("pending-title").textContent = initialSchedule.label + "は集計準備中です";
+        $("pending-message").textContent = "開始時刻になると、このページで集計が始まります。";
         $("pending-link").hidden = Boolean(report.studio);
         loadPast();
     }
@@ -517,7 +516,7 @@ function render() {
     const state = $("status");
     const stale = report.updated && now - Date.parse(report.updated) > 45000;
     let label = "ライブ集計中";
-    if (waiting) label = report.studio ? "集計開始前" : "開催案内待ち";
+    if (waiting) label = "集計準備中";
     else if (!current) label = "集計サーバーに接続中";
     else if (report.finished) label = "計測終了";
     else if (report.error) label = "Scratchから再取得中";

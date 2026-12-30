@@ -44,7 +44,6 @@ window.friends = (() => {
         new IntersectionObserver(([entry]) => node.classList.toggle("away", !entry.isIntersecting)).observe(node);
         const people = names => names.map(name => `<a href="https://scratch.mit.edu/users/${name}/" target="_blank" rel="noopener">@${name}</a>`).join(" ");
         document.querySelector(".credits")?.insertAdjacentHTML("beforeend", `<div><dt>猫・テラ（キャラクター）</dt><dd>${people(["graaaaa342"])}</dd></div>`);
-        document.querySelector(".credits + p")?.append("初日の出の背景と走る3人は、AI（Claude）が書いたプログラムで描画。");
         return null;                                   // nothing to update while scrolling
     };
     return {hours, timeAt, mount};
