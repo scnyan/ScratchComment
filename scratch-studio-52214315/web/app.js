@@ -484,11 +484,18 @@ function paintShowcase(data) {
     }
 }
 
+// The running clock belongs to a running count; a finished event shows when it ended
+function paintClock(now) {
+    $("clock").textContent = current?.finished ? eventFormat.format(Date.parse(current.end)) + " 終了"
+        : clockFormat.format(now) + " JST";
+}
+
 function render() {
     const report = current ?? initialSchedule;
     const start = Date.parse(report.start);
     const end = Date.parse(report.end);
-    const range = eventFormat.format(start) + " 〜 " + eventFormat.format(end) + " JST";
+    const from = eventFormat.format(start), until = eventFormat.format(end);
+    const range = from + " 〜 " + (from.split(" ")[0] === until.split(" ")[0] ? until.split(" ")[1] : until) + " JST";
     const now = Date.now();
     const upcoming = now < start;
     const waiting = !report.studio || upcoming;
@@ -497,6 +504,7 @@ function render() {
     const marker = report.start + (waiting ? "/waiting" : "/live");
     const partial = !waiting && !report.ready;
     updateCountdown(now);
+    paintClock(now);
     paintShowcase(!waiting && (report.ready || report.finished) ? active : null);
     $("window-range").textContent = range + (report.tentative ? "（予定）" : "");
     $("hero-range").textContent = $("window-range").textContent;
@@ -610,14 +618,14 @@ stream.addEventListener("metrics", event => {
 stream.onerror = () => refresh();
 setInterval(() => {
     const now = new Date();
-    $("clock").textContent = clockFormat.format(now) + " JST";
+    paintClock(now);
     if ((!current || (current.studio && !current.finished)) && Date.now() - lastPacket > 12000) refresh();
     if (updateCountdown(now.getTime())) {
         render();
         refresh();
     } else if (current?.studio && Math.abs(now - Date.parse(current.end)) < 1100) render();
 },1000);
-$("clock").textContent = clockFormat.format(new Date()) + " JST";
+paintClock(Date.now());
 refresh();
 
 
