@@ -41,7 +41,7 @@ window.friends = (() => {
         tick();
         setInterval(tick, 20000);
         panorama.append(node);
-        new IntersectionObserver(([entry]) => node.classList.toggle("away", !entry.isIntersecting)).observe(node);
+        new IntersectionObserver(([entry]) => node.classList.toggle("away", !entry.isIntersecting), {rootMargin: "200px 0px"}).observe(panorama);
         const people = names => names.map(name => `<a href="https://scratch.mit.edu/users/${name}/" target="_blank" rel="noopener">@${name}</a>`).join(" ");
         document.querySelector(".credits")?.insertAdjacentHTML("beforeend", `<div><dt>猫・テラ（キャラクター）</dt><dd>${people(["graaaaa342"])}</dd></div>`);
         return null;                                   // nothing to update while scrolling

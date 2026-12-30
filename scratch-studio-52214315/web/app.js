@@ -29,6 +29,8 @@ const query = "?event=" + eventKey;
 let startMinutes = Number(schedules[eventKey].start.slice(11, 13)) * 60 + Number(schedules[eventKey].start.slice(14, 16));
 let eventHours = 0;
 const number = value => format.format(value);
+// Called every second: leave the page alone when the words are the same
+const write = (node, words) => { if (node.textContent !== words) node.textContent = words; };
 const easing = "cubic-bezier(.18,.72,.21,1)";
 
 let current;
@@ -415,8 +417,8 @@ function updateCountdown(now = Date.now()) {
     if (upcoming) {
         const days = Math.floor(total / 86400);
         $("countdown-days").hidden = days === 0;
-        $("countdown-label").textContent = initialSchedule.label + "の開始まで"
-            + ((current ?? initialSchedule).tentative ? "（予定）" : "");
+        write($("countdown-label"), initialSchedule.label + "の開始まで"
+            + ((current ?? initialSchedule).tentative ? "（予定）" : ""));
         const values = [days, Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
         for (const [index, key] of ["days","hours","minutes","seconds"].entries()) {
             const label = String(values[index]).padStart(2, "0");
@@ -486,8 +488,8 @@ function paintShowcase(data) {
 
 // The running clock belongs to a running count; a finished event shows when it ended
 function paintClock(now) {
-    $("clock").textContent = current?.finished ? eventFormat.format(Date.parse(current.end)) + " JST"
-        : clockFormat.format(now) + " JST";
+    write($("clock"), current?.finished ? eventFormat.format(Date.parse(current.end)) + " JST"
+        : clockFormat.format(now) + " JST");
 }
 
 function render() {
@@ -697,34 +699,37 @@ function loadPast() {
 /* ---------- Dock: appears once the hero has left ---------- */
 function paintDock(upcoming, seconds) {
     const pad = value => String(value).padStart(2, "0");
-    $("dock-label").textContent = initialSchedule.label + (upcoming ? "まで" : "");
-    $("dock-value").textContent = upcoming
+    write($("dock-label"), initialSchedule.label + (upcoming ? "まで" : ""));
+    write($("dock-value"), upcoming
         ? (seconds >= 86400 ? Math.floor(seconds / 86400) + "日 " : "") + pad(Math.floor(seconds / 3600) % 24) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60)
-        : current?.today ? number(current.today.total) + "件" : "";
+        : current?.today ? number(current.today.total) + "件" : "");
 }
 const hero = document.querySelector(".hero");
 new IntersectionObserver(([entry]) => {
     hero.classList.toggle("away", !entry.isIntersecting);
 }).observe(hero);
-const dockLinks = Array.from(document.querySelectorAll(".dock nav a"));
+const dockLinks = Array.from(document.querySelectorAll(".dock nav a"), link => ({link, target: document.querySelector(link.hash)}));
 let scrollQueued = false;
 function onScroll() {
     scrollQueued = false;
     const past = hero.getBoundingClientRect().bottom < 60;
-    $("dock").classList.toggle("on", past);
-    $("dock").inert = !past;
+    // Measure everything first, then change only what differs
+    let here = null, shown = [];
+    if (past) {
+        shown = dockLinks.map(({target}) => Boolean(target.offsetParent));
+        dockLinks.forEach(({link, target}, index) => {
+            if (shown[index] && target.getBoundingClientRect().top < innerHeight * .4) here = link;
+        });
+    }
+    if ($("dock").inert === past) {
+        $("dock").classList.toggle("on", past);
+        $("dock").inert = !past;
+    }
     if (!past) return;
-    const room = document.documentElement.scrollHeight - innerHeight;
-    $("dock").style.setProperty("--read", room > 0 ? Math.min(1, scrollY / room) : 0);
-    let here = null;
-    for (const link of dockLinks) {
-        const target = document.querySelector(link.hash);
-        if (target.offsetParent && target.getBoundingClientRect().top < innerHeight * .4) here = link;
-    }
-    for (const link of dockLinks) {
-        link.classList.toggle("here", link === here);
-        link.hidden = !document.querySelector(link.hash).offsetParent;
-    }
+    dockLinks.forEach(({link}, index) => {
+        if (link.classList.contains("here") !== (link === here)) link.classList.toggle("here", link === here);
+        if (link.hidden === shown[index]) link.hidden = !shown[index];
+    });
 }
 addEventListener("scroll", () => {
     if (!scrollQueued) { scrollQueued = true; requestAnimationFrame(onScroll); }

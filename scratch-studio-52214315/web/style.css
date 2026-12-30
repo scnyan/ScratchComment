@@ -121,7 +121,6 @@ h1 span {font-weight:700;color:var(--muted)}
 .dock nav a {position:relative;display:grid;place-items:center;min-height:44px;padding:0 12px;color:var(--muted);font-size:14px;font-weight:700;text-decoration:none;transition:color .2s}
 .dock nav a:last-of-type {margin-right:-12px}
 .dock nav a.here {color:var(--ink)}
-.dock-line {display:block;height:2px;background:linear-gradient(90deg,var(--red),var(--violet));transform:scaleX(var(--read,0));transform-origin:0 50%}
 
 /* ---------- Data ---------- */
 .dashboard,.studios {padding-top:clamp(40px,7vw,88px)}

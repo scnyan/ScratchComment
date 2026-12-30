@@ -13,7 +13,7 @@
     const root = document.documentElement;
     const opening = document.getElementById("opening");
     const replay = document.getElementById("replay-intro");
-    const inkCanvas = document.getElementById("opening-ink");
+    let inkCanvas = document.getElementById("opening-ink");
     const castCanvas = document.getElementById("opening-cast");
     const heroTitle = document.getElementById("hero-title");
     const themeColour = document.querySelector("meta[name=theme-color]");
@@ -44,7 +44,7 @@
     const ease = value => { const t = clamp(value); return t * t * t * (t * (t * 6 - 15) + 10); };
     const settle = value => 1 - Math.pow(1 - clamp(value), 3.4);
 
-    let assets, painter, run = 0, frame = 0, cast = [];
+    let assets, painter, run = 0, frame = 0, cast = [], freeing;
 
     function picture(source) {
         const image = new Image();
@@ -307,6 +307,7 @@
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         return {
             lost: () => gl.isContextLost(),
+            free: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
             // boxes are in CSS pixels, values are plain numbers
             draw(scene, width, height, scale, boxes, values) {
                 const w = Math.round(width * scale), h = Math.round(height * scale);
@@ -463,7 +464,25 @@
         root.classList.remove("opening-boot", "opening-active", "opening-cover", "opening-warm");
         themeColour.content = pageColour;
         castCanvas.width = castCanvas.width;
+        clearTimeout(freeing);
+        freeing = setTimeout(free, 1500);
         dispatchEvent(new Event("opening:done"));
+    }
+
+    // The film holds full-screen drawing surfaces and unpacked pictures: hand them back so the page
+    // has the phone to itself. A replay finds the files in the browser's cache.
+    function free() {
+        if (opening.open || !painter) return;
+        painter.free();
+        painter = undefined;
+        const fresh = inkCanvas.cloneNode();                  // a canvas never gets a second context
+        fresh.width = fresh.height = castCanvas.width = castCanvas.height = 1;
+        inkCanvas.replaceWith(fresh);
+        inkCanvas = fresh;
+        cast = [];
+        assets?.then(files => { for (const file of Object.values(files)) file?.close?.(); }).catch(() => {});
+        assets = undefined;
+        delete window.openingFiles;
     }
 
     // Leaving early is a short dissolve, never a cut
@@ -477,6 +496,7 @@
     async function play() {
         if (opening.open || motion.matches || typeof opening.showModal !== "function") return stop();
         const id = ++run;
+        clearTimeout(freeing);
         try { sessionStorage.setItem(visitKey, "seen"); } catch {}
         scrollTo({top: 0, behavior: "instant"});
         opening.showModal();
