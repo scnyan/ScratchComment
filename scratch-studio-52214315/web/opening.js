@@ -13,7 +13,6 @@
     const root = document.documentElement;
     const opening = document.getElementById("opening");
     const replay = document.getElementById("replay-intro");
-    const skip = document.getElementById("opening-skip");
     const inkCanvas = document.getElementById("opening-ink");
     const castCanvas = document.getElementById("opening-cast");
     const heroTitle = document.getElementById("hero-title");
@@ -515,7 +514,6 @@
     }
 
     opening.addEventListener("cancel", event => { event.preventDefault(); leaveEarly(); });
-    skip.addEventListener("click", leaveEarly);
     replay.addEventListener("click", play);
     const motionChanged = () => {
         replay.hidden = motion.matches;
