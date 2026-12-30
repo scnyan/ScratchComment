@@ -1,27 +1,22 @@
-"""Bake the first scene of the opening: the brushed × and the two studio names.
+"""Bake the × that joins the two studios in the opening.
 
     python tools/bake_versus.py [sheet.png]
 
-versus.webp   lossless atlas, 1024 x 1152. R = ink, G = when the brush lays it down (0-255).
-              rows 0-575 the ×, 576-863 過疎スタ, 864-1151 るる談所
+versus.webp   lossless, 1024 x 576. R = ink, G = when the brush lays it down (0-255)
 
-The × is versus-source.webp untouched apart from removing its smoke. The names are set in
-HG行書体 (installed with Windows/Office) and roughened; their stroke order is KanjiVG's
-(CC BY-SA 3.0, name-strokes.json holds the centre lines).
+The × is versus-source.webp untouched apart from removing its smoke.
 """
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bake_title import blobs
 
 HERE = Path(__file__).resolve().parent
 MEDIA = HERE.parent / "web" / "media"
-rng = np.random.default_rng(1231)
 
 
 def even(points, step=2.0):
@@ -49,11 +44,6 @@ def project(pts, line):
 def hairs(side, width, seed, count=120):
     hair = np.random.default_rng(seed).normal(size=count)
     return np.interp(np.clip(side / width / 2 + .5, 0, 1) * (count - 1), np.arange(count), hair)
-
-
-def noise(shape, cell):
-    small = rng.random((int(shape[0] / cell[0]) + 2, int(shape[1] / cell[1]) + 2)) * 255
-    return np.asarray(Image.fromarray(small.astype(np.uint8)).resize(shape[::-1], Image.BICUBIC), float) / 255
 
 
 def spread(time, ink):
@@ -96,67 +86,17 @@ def cross():
     return alpha, spread(field, alpha > 0)
 
 
-def name(text, seed):
-    data = json.loads((HERE / "name-strokes.json").read_text("utf-8"))
-    height, width = 288, 1024
-    ink = np.zeros((height, width)); field = np.zeros((height, width))
-    sizes = (236, 226, 238, 232) if text[0] == "過" else (222, 236, 236, 238)
-    lifts = (0, -8, 6, -4) if text[0] == "過" else (4, -6, 2, -4)
-    lengths = [sum(even(s)[-1, 2] for s in data[c]) + 26 * len(data[c]) for c in text]
-    clock, whole = 0., sum(lengths)
-    for k, char in enumerate(text):
-        glyph = Image.new("L", (width, height))
-        ImageDraw.Draw(glyph).text((132 + k * 252, 144 + lifts[k]), char, 255, ImageFont.truetype("C:/Windows/Fonts/HGRGY.TTC", sizes[k]), anchor="mm", stroke_width=2)
-        box = glyph.getbbox()
-        lines = [np.array(s, float) for s in data[char]]
-        every = np.vstack(lines); low, high = every.min(0), every.max(0)
-        inset = 11
-        to = lambda s: (s - low) / (high - low) * (np.array(box[2:]) - box[:2] - 2 * inset) + np.array(box[:2]) + inset
-        lines = [even(to(s)) for s in lines]
-        body = np.asarray(glyph, float) / 255
-        ys, xs = np.nonzero(body > 0); pts = np.column_stack([xs, ys]).astype(float)
-        found = [project(pts, line) for line in lines]
-        owner = np.array([f[0] for f in found]).argmin(0)
-        value = body[ys, xs].copy()
-        for n, line in enumerate(lines):
-            mine = owner == n
-            dist, along, side = (f[mine] for f in found[n])
-            span = (line[-1, 2] / (high - low).max() * 0 + even(data[char][n])[-1, 2] + 26) / whole
-            u = np.clip(along / max(line[-1, 2], 20), 0, 1)
-            hair = hairs(side, 26, seed + k * 31 + n)
-            field[ys[mine], xs[mine]] = np.clip(clock + span * .94 * np.clip(u + hair * .03, 0, 1), .006, 1)
-            # the brush runs dry toward the end of a long stroke
-            dry = np.clip((u - .5) * 2, 0, 1) * np.clip(line[-1, 2] / 130, 0, 1)
-            value[mine] *= 1 - np.clip((hair - .55) * 2.4, 0, 1) * dry * .92
-            clock += span
-        ink[ys, xs] = np.maximum(ink[ys, xs], value)
-    edge = noise((height, width), (5, 5)) - .5
-    soft = np.asarray(Image.fromarray((ink * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), float) / 255
-    ink = np.clip((soft + edge * .5 - .42) * 5, 0, 1) * (field > 0)
-    field = spread(field, field > 0)
-    spots = Image.new("L", (width * 2, height * 2)); pen = ImageDraw.Draw(spots)
-    for _ in range(46):                                     # thrown off by fast strokes
-        x, y = rng.uniform(20, width - 20), rng.uniform(12, height - 12)
-        r = rng.pareto(2.4) * 1.6 + .8
-        if r < 8: pen.ellipse([2 * x - 2 * r, 2 * y - 2 * r * .8, 2 * x + 2 * r, 2 * y + 2 * r * .8], fill=255)
-    spots = np.asarray(spots.resize((width, height), Image.LANCZOS), float) / 255
-    column = np.array([field[:, max(0, x - 60):x + 60].max() for x in range(width)])
-    field = np.where((field == 0) & (spots > 0), np.clip(column[None], .02, 1), field)
-    return np.maximum(ink, spots), field
-
-
 def main():
-    parts = [cross(), name("過疎スタ", 100), name("るる談所", 500)]
-    ink = np.vstack([p[0] for p in parts]); time = np.vstack([p[1] for p in parts])
+    ink, time = cross()
     ink = np.round(ink * 32) / 32                           # fewer levels, much smaller file
     out = np.zeros((*ink.shape, 3), np.uint8)
     out[..., 0] = np.round(ink * 255); out[..., 1] = np.round(np.clip(time, 0, 1) * 127) * 2 * (time > 0)
     Image.fromarray(out).save(MEDIA / "versus.webp", lossless=True, quality=100, method=6)
     if len(sys.argv) > 1:
-        sheet = Image.new("L", (1536, 1152))
+        sheet = Image.new("L", (1536, 576))
         for n in range(6):
             now = (n + 1) / 6
-            sheet.paste(Image.fromarray((ink * (time <= now) * 255).astype(np.uint8)).resize((512, 576)), (n % 3 * 512, n // 3 * 576))
+            sheet.paste(Image.fromarray((ink * (time <= now) * 255).astype(np.uint8)).resize((512, 288)), (n % 3 * 512, n // 3 * 288))
         sheet.save(sys.argv[1])
 
 

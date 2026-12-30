@@ -22,8 +22,8 @@
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const visitKey = "akuma-opening-v21";
 
-    const WIND = 2.5;               // the meeting starts to turn
-    const GATHER = 3.35;            // everything has become one drop
+    const WIND = 2.1;               // the meeting starts to turn
+    const GATHER = 2.95;            // everything has become one drop
     const WRITE = 4.61;             // baked length of the writing
     const HOLD = .55;
     const RELEASE = 1.25;           // ground dissolves, lettering moves to the page
@@ -73,7 +73,7 @@
                 .then(blob => createImageBitmap(blob, {premultiplyAlpha: "none", colorSpaceConversion: "none"}));
             // A slow connection should not hold the lettering back: the members are optional.
             const [ink, order, atlas, left, right, groups] = await Promise.all([
-                texture("/media/title-ink.webp?v=3"), texture("/media/title-order.webp?v=3"), texture("/media/versus.webp?v=1"),
+                texture("/media/title-ink.webp?v=3"), texture("/media/title-order.webp?v=3"), texture("/media/versus.webp?v=2"),
                 texture("/media/kaso-studio.webp?v=4"), texture("/media/ruru-studio.webp?v=4"),
                 Promise.race([members, new Promise(resolve => setTimeout(resolve, 3500, []))]),
             ]);
@@ -99,8 +99,8 @@
         return canvas;
     }
 
-    // The meeting: each studio's own thumbnail is swept on with a wide brush, its name is
-    // written, and the × falls between them. Then everything is wound into one drop.
+    // The meeting: each studio's own thumbnail is swept on with a wide brush
+    // and the × falls between them. Then everything is wound into one drop.
     const SMOKE = `
         float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float noise(vec2 p) {
@@ -123,8 +123,8 @@
         precision highp float;
         uniform sampler2D atlas, left, right;
         uniform vec2 size, middle;
-        uniform vec4 panelA, panelB, nameA, nameB, cross;   // centre and size, in pixels
-        uniform float clock, smoke, drop, wind, photoA, photoB, writeA, writeB, slash;
+        uniform vec4 panelA, panelB, cross;   // centre and size, in pixels
+        uniform float clock, smoke, drop, wind, photoA, photoB, slash;
         out vec4 colour;
         ${SMOKE}
         vec2 local(vec2 px, vec4 box, float tilt) {
@@ -152,10 +152,10 @@
             vec3 c = texture(image, clamp(st, .003, .997)).rgb;
             return c * mix(.78, 1., smoothstep(.75, .3, length(uv - .5)));
         }
-        // rows: where this lettering sits in the atlas. Returns ink and the dark breath around it.
-        vec2 letters(vec2 uv, vec2 rows, float now) {
+        // Returns the ink and the dark breath around it.
+        vec2 brushed(vec2 uv, float now) {
             if (uv.x <= 0. || uv.x >= 1. || uv.y <= 0. || uv.y >= 1.) return vec2(0.);
-            vec2 st = vec2(uv.x, mix(rows.x, rows.y, clamp(uv.y, .004, .996)));
+            vec2 st = uv;
             vec2 here = texture(atlas, st).rg;
             vec2 far = textureLod(atlas, st, 4.5).rg;
             return vec2(here.r * smoothstep(0., .012, now - here.g),
@@ -184,11 +184,7 @@
             c = mix(c, vec3(.60, .42, 1.), sweep((b - .5) * .94 + .5 + vec2(-.022, .03), photoB * 1.25, 13.));
             c = mix(c, photo(right, b, shapeB), sweep(b, photoB * 1.25 - .2, 17.));
 
-            vec2 one = letters(local(p, nameA, -.035), vec2(576., 864.) / 1152., writeA);
-            vec2 two = letters(local(p, nameB, .03), vec2(864., 1152.) / 1152., writeB);
-            vec2 mark = letters(local(p, cross, 0.), vec2(0., 576.) / 1152., slash);
-            c *= 1. - .8 * clamp(max(one.y, two.y) * 1.5, 0., 1.);
-            c = mix(c, vec3(.98), max(one.x, two.x));
+            vec2 mark = brushed(local(p, cross, 0.), slash);
             c *= 1. - .72 * clamp(mark.y * 1.3, 0., 1.);
             c = mix(c, vec3(.98), mark.x);
             // colour drains to white ink on the way in
@@ -391,14 +387,14 @@
     function meeting(time, width, height) {
         const wide = width > height * 1.05;
         const shape = 1.45;
-        const w = wide ? Math.min(width * .41, height * .60 * shape) : Math.min(width * .90, height * .31 * shape);
-        const h = w / shape, name = w * (wide ? .86 : .84), tall = name * 288 / 1024;
+        const w = wide ? Math.min(width * .41, height * .60 * shape) : Math.min(width * .92, height * .36 * shape);
+        const h = w / shape;
         const x = width / 2, y = height / 2;
-        const apart = wide ? [w * .5 + width * .073, height * .022] : [width * .015, h * .5 + height * .043];
+        const apart = wide ? [w * .5 + width * .073, height * .018] : [width * .015, h * .5 + height * .043];
         // the two sides lean in, and jump when the × lands
         const lean = 1 - settle((time - .1) / 2.2), push = wide ? [lean * w * .07, 0] : [0, lean * h * .10];
         let shakeX = 0, shakeY = 0, punch = 1;
-        for (const [hit, force] of [[1.72, .6], [2.0, 1]]) {
+        for (const [hit, force] of [[1.32, .6], [1.6, 1]]) {
             const since = time - hit;
             if (since > 0 && since < .5) {
                 const fade = Math.exp(-since * 11) * force * w * .02;
@@ -411,8 +407,6 @@
         const markWide = wide ? Math.min(width * .24, w * .6) : Math.min(width * .40, height * .23);   // a sign between two names, not a picture
         return {
             panelA: box(ax, ay, w, h), panelB: box(bx, by, w, h),
-            nameA: wide ? box(ax - w * .05, ay + h * .5 + tall * .18, name, tall) : box(ax - w * .07, ay - h * .5 - tall * .16, name, tall),
-            nameB: wide ? box(bx + w * .05, by + h * .5 + tall * .18, name, tall) : box(bx + w * .07, by + h * .5 + tall * .16, name, tall),
             cross: box(x, y, markWide, markWide * 576 / 1024),
         };
     }
@@ -428,13 +422,12 @@
         const beadSize = time < GATHER ? .085 * settle((time - GATHER + .5) / .45) : .085 * (1 - clamp((time - GATHER) / .09));
         const drop = time > GATHER - .5 ? beadSize : 0;
         const smoke = clamp(time / .8);
-        drawCast((time - 1.9) * MEET / (GATHER - 1.9), width, height, visible / 2, scale);
+        drawCast((time - 1.5) * MEET / (GATHER - 1.5), width, height, visible / 2, scale);
         if (time < GATHER) {
             painter.draw(0, width, height, scale, {middle, ...meeting(time, width, visible)}, {
                 clock: time, smoke, drop, wind: clamp((time - WIND) / (GATHER - .12 - WIND)),
                 photoA: clamp((time - .08) / .72), photoB: clamp((time - .34) / .72),
-                writeA: clamp((time - .62) / .86) * 1.03, writeB: clamp((time - .86) / .86) * 1.03,
-                slash: clamp((time - 1.58) / .46) * 1.35,
+                slash: clamp((time - 1.18) / .46) * 1.35,
             });
             return;
         }
