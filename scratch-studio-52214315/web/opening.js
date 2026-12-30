@@ -64,10 +64,13 @@
                     (_, index) => picture(`/media/${group}-weekly-${index}.webp`).catch(() => null)));
                 return {side, count: counts[group], sheets: sheets.map(cutCircles)};
             }))).catch(() => []);
-            const texture = name => fetch(name).then(response => {
+            const download = name => fetch(name).then(response => {
                 if (!response.ok) throw new Error(name);
                 return response.blob();
-            }).then(blob => createImageBitmap(blob, {premultiplyAlpha: "none", colorSpaceConversion: "none"}));
+            });
+            // The page began these downloads in its head; one lost on the way is asked for again.
+            const texture = name => (window.openingFiles?.[name] ?? download(name)).catch(() => download(name)).catch(() => download(name))
+                .then(blob => createImageBitmap(blob, {premultiplyAlpha: "none", colorSpaceConversion: "none"}));
             // A slow connection should not hold the lettering back: the members are optional.
             const [ink, order, atlas, left, right, groups] = await Promise.all([
                 texture("/media/title-ink.webp?v=3"), texture("/media/title-order.webp?v=3"), texture("/media/versus.webp?v=1"),

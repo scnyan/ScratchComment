@@ -35,14 +35,11 @@
   try {
     if (!location.hash && !sessionStorage.getItem("akuma-opening-v21") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       document.documentElement.classList.add("opening-boot");
+      // Started here rather than with <link rel=preload>, whose bodies Chrome sometimes drops
+      window.openingFiles = {};
       for (const name of ["title-ink.webp?v=3", "title-order.webp?v=3", "versus.webp?v=1", "kaso-studio.webp?v=4", "ruru-studio.webp?v=4"]) {
-        const link = document.createElement("link");
-        link.rel = "preload";
-        link.as = "fetch";
-        link.crossOrigin = "anonymous";
-        link.fetchPriority = "low";                    // the scripts come first
-        link.href = "/media/" + name;
-        document.head.append(link);
+        const file = window.openingFiles["/media/" + name] = fetch("/media/" + name, {priority: "low"}).then(response => response.ok ? response.blob() : Promise.reject());
+        file.catch(() => {});
       }
     }
   } catch {}
@@ -52,7 +49,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/style.css?v=1ink4">
 <script defer fetchpriority="high" src="/app.js?v=ink7"></script>
-<script defer fetchpriority="high" src="/opening.js?v=ink2" onerror="document.documentElement.classList.remove('opening-boot')"></script>
+<script defer fetchpriority="high" src="/opening.js?v=ink3" onerror="document.documentElement.classList.remove('opening-boot')"></script>
 <script defer src="/run.js?v=2"></script>
 <script defer src="/scene.js?v=1"></script>
 </head>
