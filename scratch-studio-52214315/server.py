@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
+import thumbnail
 from event_data import EVENTS
 from metrics import Feed, summarize
 from storage import Store, avatar_id, etag
@@ -289,5 +290,6 @@ if __name__ == "__main__":
                             for key, event in EVENTS.items()}
             for feed in server.feeds.values():
                 feed.start()
+            thumbnail.start(server.feeds["main"])
         print(f"Akumagattai listening on {server.server_port}", flush=True)
         server.serve_forever()
