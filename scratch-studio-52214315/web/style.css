@@ -150,6 +150,7 @@ dt {color:var(--muted);font-size:14px}
 .break dd strong {margin-right:3px;font:700 clamp(30px,3.2vw,40px)/1.1 var(--digits);font-variant-numeric:tabular-nums}
 .break dd small {margin-left:8px;font-size:14px;color:var(--muted)}
 .facts {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px clamp(28px,6vw,84px);padding-top:20px;border-top:1px solid var(--line)}
+.record-note {grid-column:1/-1;font-size:14px}
 .facts dd {font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 
 .activity-section,.rankings {margin-top:clamp(40px,5.5vw,68px);scroll-margin-top:0}

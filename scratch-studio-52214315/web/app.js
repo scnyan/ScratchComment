@@ -663,6 +663,7 @@ function render() {
     paintShowcase(!waiting && (report.ready || report.finished) ? active : null);
     $("window-range").textContent = range + (report.tentative ? "（予定）" : "");
     $("hero-range").textContent = $("window-range").textContent;
+    $("record-note").hidden = !report.finished || eventKey === "main";
     document.body.classList.toggle("loading", !waiting && !current);
     $("event-data").hidden = waiting;
     $("pending").hidden = !waiting;
