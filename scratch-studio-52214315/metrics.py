@@ -171,11 +171,16 @@ class Feed:
         try:
             raw = self.store.load_result(self._key())
             bundled = Path(__file__).with_name("results") / f"{self.event.key}.json"   # Finished evenings travel with the code
-            if not raw and bundled.is_file():
-                raw = bundled.read_text(encoding="utf-8")
+            shipped = bundled.read_text(encoding="utf-8") if bundled.is_file() else None
+            raw = raw or shipped
             if not raw and self.legacy_path:
                 raw = Path(self.legacy_path).read_text()
             saved = json.loads(raw) if raw else {}
+            if shipped and saved.get("finished") and "people" not in saved["today"]:
+                # Stored before head counts existed: the counts were added to the shipped copy of the same result
+                people = json.loads(shipped)["today"].get("people")
+                if people:
+                    saved["today"]["people"] = people
             if all(saved.get(k) == self.packet[k] for k in ("studio", "start", "end")):
                 self._publish(**{key: saved[key] for key in ("today", "finished", "updated", "ready")})
         except (OSError, ValueError, KeyError, TypeError):

@@ -104,7 +104,7 @@ function paintSummary(day, waiting, start, end) {
     const minutes = (Math.min(Date.now(), end) - start) / 60000;
     $("fact-pace").textContent = day?.total && minutes >= 1 ? new Intl.NumberFormat("ja-JP", {maximumFractionDigits: 1})
         .format(day.total / minutes) + "件" : "—";
-    const people = day?.people?.total ?? (ranked ? day?.posts.length : 0);
+    const people = ranked ? day?.posts.length : day?.people?.total;   // the count taken that evening comes first
     $("fact-people-box").hidden = !ranked && !day?.people;
     $("fact-people").textContent = people ? number(people) + "人" : "—";
 }
@@ -334,8 +334,12 @@ function buildPeople(count) {
         $("people-body").append(row);
         peopleBars.push({bar, fill, amount, tick, cells});
     }
+    growthLabels($("growth-labels"), count);
+}
+
+function growthLabels(node, count) {
     const every = count > 12 ? 6 : 3;
-    $("growth-labels").replaceChildren(...Array.from({length: Math.floor(count / every) + 1}, (_, index) => {
+    node.replaceChildren(...Array.from({length: Math.floor(count / every) + 1}, (_, index) => {
         const mark = document.createElement("span");
         mark.textContent = hourLabel(index * every);
         mark.style.left = 100 * index * every / count + "%";
@@ -343,36 +347,56 @@ function buildPeople(count) {
     }));
 }
 
-function paintPeople(day, hidden, start, end) {
-    const people = day?.people;
-    $("people").hidden = hidden || !people;
-    if ($("people").hidden) return;
-    const count = people.hours.length;
-    buildPeople(count);
-    const passed = Math.min(1, Math.max(0, (Math.min(Date.now(), end) - start) / (end - start)));
-    const hour = hourBars.findIndex(({bar}) => bar.getAttribute("aria-pressed") === "true");
-    const signature = JSON.stringify([people, hour, Math.floor(passed * count * 12), startMinutes]);
-    if (signature === peopleSignature) return;
-    peopleSignature = signature;
-
-    const sums = [];
-    people.joined.reduce((sum, value, index) => sums[index] = sum + value, 0);
-    const top = peopleScale($("growth-scale"), $("growth"), people.total);
-    const slots = people.joined.length, points = [[0, 0]];
+// A running total, one point per quarter of an hour, ending at the present moment
+function paintGrowth(plot, scale, sums, total, unit, name, passed, hour, count) {
+    const top = peopleScale(scale, plot, total);
+    const slots = sums.length, points = [[0, 0]];
     for (let index = 0; index < slots && index / slots < passed; index++)
         points.push([100 * Math.min((index + 1) / slots, passed), 100 * sums[index] / top]);
     const trace = points.map(([x, y]) => x.toFixed(3) + " " + (100 - y).toFixed(3)).join("L");
     const last = points.at(-1);
-    $("growth").querySelector(".line").setAttribute("d", "M" + trace);
-    $("growth").querySelector(".area").setAttribute("d", "M" + trace + "L" + last[0].toFixed(3) + " 100L0 100Z");
-    const now = $("growth").querySelector(".growth-now");
+    plot.querySelector(".line").setAttribute("d", "M" + trace);
+    plot.querySelector(".area").setAttribute("d", "M" + trace + "L" + last[0].toFixed(3) + " 100L0 100Z");
+    const now = plot.querySelector(".growth-now");
     now.style.setProperty("--x", last[0] + "%");
     now.style.setProperty("--y", last[1] + "%");
     now.classList.toggle("early", last[0] < 25);
-    now.firstElementChild.textContent = number(people.total) + "人";
-    $("growth").style.setProperty("--from", 100 * hour / count + "%");
-    $("growth").style.setProperty("--wide", 100 / count + "%");
-    $("growth").setAttribute("aria-label", "合計参加人数の推移。現在" + number(people.total) + "人");
+    now.firstElementChild.textContent = number(total) + unit;
+    plot.style.setProperty("--from", 100 * hour / count + "%");
+    plot.style.setProperty("--wide", 100 / count + "%");
+    plot.setAttribute("aria-label", name + "の推移。現在" + number(total) + unit);
+}
+const running = values => { let sum = 0; return values.map(value => sum += value); };
+const passedShare = (start, end) => Math.min(1, Math.max(0, (Math.min(Date.now(), end) - start) / (end - start)));
+const pressedHour = () => hourBars.findIndex(({bar}) => bar.getAttribute("aria-pressed") === "true");
+
+let totalSignature = "";
+function paintTotals(day, hidden, start, end) {
+    $("total-growth").hidden = hidden || !day?.quarters?.length;
+    if ($("total-growth").hidden) return;
+    const count = day.hours.length, passed = passedShare(start, end), hour = pressedHour();
+    const signature = JSON.stringify([day.total, day.quarters, hour, Math.floor(passed * count * 12), startMinutes]);
+    if (signature === totalSignature) return;
+    totalSignature = signature;
+    growthLabels($("total-labels"), count);
+    paintGrowth($("total-plot"), $("total-scale"), running(day.quarters.map(([root, reply]) => root + reply)), day.total, "件", "コメント合計", passed, hour, count);
+}
+
+function paintPeople(day, hidden, start, end) {
+    const people = day?.people;
+    $("people").hidden = hidden || !people;
+    if ($("people").hidden) return;
+    $("people-source").textContent = people.reread ? "終了後（" + eventFormat.format(Date.parse(people.reread)).split(" ")[0]
+        + "）にScratchから読み直した人数で、その前に消えたコメントは含みません。" : "";
+    const count = people.hours.length;
+    buildPeople(count);
+    const passed = passedShare(start, end), hour = pressedHour();
+    const signature = JSON.stringify([people, hour, Math.floor(passed * count * 12), startMinutes]);
+    if (signature === peopleSignature) return;
+    peopleSignature = signature;
+
+    const sums = running(people.joined);
+    paintGrowth($("growth"), $("growth-scale"), sums, people.total, "人", "合計参加人数", passed, hour, count);
 
     const max = Math.max(...people.hours), peak = people.hours.indexOf(max);
     const limit = peopleScale($("people-scale"), $("people-hours"), max);
@@ -401,9 +425,9 @@ function paintPeople(day, hidden, start, end) {
         : "参加\u00a0" + number(people.hours[hour]) + "人　うち初参加\u00a0" + number(fresh[hour]) + "人　ここまでの合計\u00a0"
             + number(sums[hour * 4 + 3]) + "人");
 }
-for (const type of ["pointermove", "click"]) $("growth").addEventListener(type, event => {
+for (const plot of [$("growth"), $("total-plot")]) for (const type of ["pointermove", "click"]) plot.addEventListener(type, event => {
     if (type === "pointermove" && event.pointerType !== "mouse") return;
-    const box = $("growth").getBoundingClientRect();
+    const box = plot.getBoundingClientRect();
     chooseHour(Math.min(eventHours - 1, Math.max(0, Math.floor((event.clientX - box.left) / box.width * eventHours))));
 });
 
@@ -676,6 +700,7 @@ function render() {
         const empty = emptySummary(slots);
         buildChart(slots, Number(report.start.slice(11,13))*60+Number(report.start.slice(14,16)));
         chartFor(empty,true);
+        paintTotals(null, true);
         paintPeople(null, true);
         paintRanking($("post-rank"),[],true,true);
         paintRanking($("reply-rank"),[],true,true);
@@ -694,6 +719,7 @@ function render() {
     $("roots").textContent = waiting ? "–" : number(active.roots);
     $("replies").textContent = waiting ? "–" : number(active.replies);
     chartFor(active, partial, waiting);
+    paintTotals(active, waiting || partial, start, end);
     paintPeople(active, waiting || partial, start, end);
     paintRanking($("post-rank"), active.posts, partial, shown !== marker);
     paintRanking($("reply-rank"), active.received, partial, shown !== marker);
