@@ -20,7 +20,7 @@ from event_data import TOKYO
 FONT = json.loads(Path(__file__).with_name("thumbnail_font.json").read_text(encoding="utf-8"))
 W, H = 480, 360
 PROJECT = "1454068777"
-INTERVAL, HEARTBEAT = 60, 600      # Seconds between changed pictures / before an unchanged one is sent again
+INTERVAL, HEARTBEAT = 30, 600      # Seconds between changed pictures / before an unchanged one is sent again
 SITE = "https://scratch.mit.edu"
 
 
@@ -139,7 +139,7 @@ def run(feed, uploader, log, sleep=time.sleep):
             log(f"Thumbnail not updated: {f'HTTP {error.code}' if isinstance(error, HTTPError) else type(error).__name__}")
             uploader.token = None
             sleep(60 * min(fails, 10))
-        sleep(5)
+        sleep(2)
 
 
 def start(feed):
