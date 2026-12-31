@@ -162,6 +162,9 @@ class Feed:
     def _restore(self):
         try:
             raw = self.store.load_result(self._key())
+            bundled = Path(__file__).with_name("results") / f"{self.event.key}.json"   # Finished evenings travel with the code
+            if not raw and bundled.is_file():
+                raw = bundled.read_text(encoding="utf-8")
             if not raw and self.legacy_path:
                 raw = Path(self.legacy_path).read_text()
             saved = json.loads(raw) if raw else {}

@@ -16,7 +16,7 @@ from metrics import Feed, summarize
 from storage import Store, avatar_id, etag
 
 WEB = Path(__file__).with_name("web")
-DATA_ORIGIN = "https://akumagattai-52214315.onrender.com"
+DATA_ORIGIN = "https://akumagattai-comment.onrender.com"   # Read only with AKUMA_FRONTEND_ONLY=1, on a developer's machine
 REMOTE_TTL = 5        # Seconds between requests to the collector, however many viewers are connected
 REMOTE_IDLE_TTL = 60  # Finished events and events without a studio do not change
 HEARTBEAT = 15

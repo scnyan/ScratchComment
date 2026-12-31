@@ -31,4 +31,8 @@ localhost では、再生中に `dispatchEvent(new CustomEvent("opening:seek", {
 
 `?event=` を付けずに開くと、開催中の回、次の回、最後に終わった回の順に選んで表示します（`app.js` と `server.py` で同じ規則）。
 
-短い公開URL用のサービスは `AKUMA_FRONTEND_ONLY=1` で起動します。画面と素材を配信し、集計APIとランキング画像を元の公開サービスから取得します。集計やデータベース接続は元のサービスが担当します。
+公開サイトは Render の `akumagattai-comment`（https://akumagattai-comment.onrender.com/ ）1つで、画面の配信と集計の両方を担当します。自動デプロイはオフです。デプロイすると集計プロセスが再起動するため、開催中は避けてください。
+
+終了した回の最終結果は `results/<回>.json` に同梱しています。データベースに保存された結果がないときは、このファイルを表示します。
+
+`AKUMA_FRONTEND_ONLY=1` で起動すると画面だけを配信し、集計データを公開サイトから読みます（手元での確認用）。
