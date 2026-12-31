@@ -61,6 +61,8 @@ def summarize(roots, replies, event, stop):
                          "send": Counter(), "receive": Counter(), "authored_roots": Counter(),
                          "hours": [0] * hours,
                          "quarters": [[0, 0] for _ in range(hours * 4)]}
+    present = [set() for _ in range(hours)]   # who wrote in each hour
+    first = {}                                # author -> the quarter of their first comment
     for item in [*roots.values(), *replies.values()]:
         if not start <= item.when < stop:
             continue
@@ -70,6 +72,8 @@ def summarize(roots, replies, event, stop):
         result["quarters"][quarter][bool(item.root)] += 1
         if item.author_id in authors:
             result["send"][item.author_id] += 1
+            present[quarter // 4].add(item.author_id)
+            first[item.author_id] = min(quarter, first.get(item.author_id, quarter))
         if item.root:
             result["replies"] += 1
             root = roots.get(item.root)
@@ -82,6 +86,10 @@ def summarize(roots, replies, event, stop):
             result["roots"] += 1
             if item.author_id in authors:
                 result["authored_roots"][item.author_id] += 1
+    # Head counts only, never names: this part is public for unranked evenings too
+    joined = Counter(first.values())
+    result["people"] = {"total": len(first), "hours": [len(people) for people in present],
+                        "joined": [joined[quarter] for quarter in range(hours * 4)]}
     result["posts"] = rank(result.pop("send"), authors, result.pop("authored_roots"))
     result["received"] = rank(result.pop("receive"), authors)
     return result

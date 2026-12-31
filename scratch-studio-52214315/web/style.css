@@ -180,6 +180,31 @@ dt {color:var(--muted);font-size:14px}
 .chart.unseen .hour-value {opacity:0!important}
 .chart.rising .hour-bar i {transition:height .8s calc(var(--n)*70ms) var(--ease)}
 
+/* Head counts: one colour, one series per chart */
+.people {--people:#35b08c}
+.people-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px;margin-top:20px}
+.people figure {min-width:0;margin:0}
+.people figcaption {font-size:16px;font-weight:700}
+.people .chart {--tall:clamp(160px,17vw,210px);margin-top:30px}
+.people .chart-track {min-width:calc(var(--event-hours,9)*22px)}
+.growth {position:relative;height:var(--tall);border-bottom:1px solid #565b85;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px var(--grid,25%));touch-action:pan-y}
+.growth svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.growth .area {fill:var(--people);stroke:none;opacity:.18}
+.growth .line {fill:none;stroke:var(--people);stroke-width:2px;stroke-linejoin:round;stroke-linecap:round}
+.growth-guide {position:absolute;top:0;bottom:0;left:var(--from);width:var(--wide);background:#ffffff12}
+.growth-now {position:absolute;left:var(--x);bottom:var(--y);width:10px;height:10px;margin:0 0 -5px -5px;border-radius:50%;background:var(--people);box-shadow:0 0 0 2px var(--ground)}
+.growth-now span {position:absolute;bottom:15px;right:-4px;font:700 20px/1 var(--digits);font-variant-numeric:tabular-nums;white-space:nowrap}
+.growth-now.early span {right:auto;left:-4px}
+.growth-labels {position:relative;height:18px;margin-top:7px;color:var(--muted);font:600 14px/1.2 var(--digits);font-variant-numeric:tabular-nums}
+.growth-labels span {position:absolute;transform:translateX(-50%)}
+.growth-labels span:first-child {transform:none}
+.growth-labels span:last-child {transform:translateX(-100%)}
+.people .hour-bar i:first-of-type {border-radius:4px 4px 0 0;background:var(--people)}
+.people .hour-bar.beside .hour-value {opacity:0}
+.people .hour-tick small {display:none}
+.people-detail {margin-top:18px;padding:14px 20px;border-radius:12px;background:var(--surface);font-size:15px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
+.people-detail b {margin-right:14px;font:700 20px/1.2 var(--digits)}
+
 .hour-detail {display:grid;grid-template-columns:auto minmax(0,1fr) minmax(260px,420px);align-items:center;gap:12px 32px;margin-top:18px;padding:16px 20px;border-radius:12px;background:var(--surface)}
 .hour-nav {display:flex;align-items:center;gap:4px;margin-left:-10px}
 .hour-nav h4 {min-width:6.4em;text-align:center;font:700 22px/1.2 var(--digits);font-variant-numeric:tabular-nums}
@@ -321,6 +346,8 @@ a.who:hover {text-decoration:underline}
   .counter {font-size:clamp(72px,23vw,120px)}
   .hour-detail {grid-template-columns:minmax(0,1fr);padding:10px 16px 16px}
   .hour-nav {justify-content:space-between}
+  .people-charts {grid-template-columns:minmax(0,1fr)}
+  .people .chart-track {min-width:calc(var(--event-hours,9)*30px)}
   #hour-summary {text-align:center}
   .podium {grid-template-columns:repeat(2,minmax(0,1fr))}
   .podium-place:first-child {grid-column:1/-1}

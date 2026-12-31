@@ -47,8 +47,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/style.css?v=1ink7">
-<script defer fetchpriority="high" src="/app.js?v=ink8"></script>
+<link rel="stylesheet" href="/style.css?v=1ink8">
+<script defer fetchpriority="high" src="/app.js?v=ink9"></script>
 <script defer fetchpriority="high" src="/opening.js?v=ink6" onerror="document.documentElement.classList.remove('opening-boot')"></script>
 <script defer src="/run.js?v=2b"></script>
 <script defer src="/scene.js?v=1b"></script>
@@ -184,6 +184,40 @@
           </div>
           <details class="hour-table"><summary>全時間帯の件数を表で見る</summary>
             <table><thead><tr><th scope="col">時間帯</th><th scope="col">合計</th><th scope="col">親コメント</th><th scope="col">返信</th></tr></thead><tbody id="hours-body"></tbody></table>
+          </details>
+        </section>
+
+        <section class="activity-section people" id="people" aria-labelledby="people-title" hidden>
+          <header class="sub"><h3 id="people-title">参加人数</h3></header>
+          <p class="note">コメントか返信を書いた人の数です。1人が何回書いても1人と数えます。</p>
+          <div class="people-charts">
+            <figure>
+              <figcaption>合計参加人数の増え方</figcaption>
+              <div class="chart">
+                <div class="scale" id="growth-scale" aria-hidden="true"></div>
+                <div>
+                  <div class="growth" id="growth" role="img">
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line" vector-effect="non-scaling-stroke"/></svg>
+                    <i class="growth-guide" aria-hidden="true"></i><b class="growth-now" aria-hidden="true"><span></span></b>
+                  </div>
+                  <div class="growth-labels" id="growth-labels" aria-hidden="true"></div>
+                </div>
+              </div>
+            </figure>
+            <figure>
+              <figcaption>時間ごとの参加人数</figcaption>
+              <div class="chart">
+                <div class="scale" id="people-scale" aria-hidden="true"></div>
+                <div class="chart-scroll"><div class="chart-track">
+                  <div class="hours" id="people-hours" role="group" aria-label="60分ごとの参加人数。左右キーで移動"></div>
+                  <div class="chart-labels" id="people-labels" aria-hidden="true"></div>
+                </div></div>
+              </div>
+            </figure>
+          </div>
+          <p class="people-detail" id="people-detail"></p>
+          <details class="hour-table"><summary>全時間帯の参加人数を表で見る</summary>
+            <table><thead><tr><th scope="col">時間帯</th><th scope="col">参加</th><th scope="col">うち初参加</th><th scope="col">ここまでの合計</th></tr></thead><tbody id="people-body"></tbody></table>
           </details>
         </section>
 

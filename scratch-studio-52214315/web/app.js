@@ -104,8 +104,9 @@ function paintSummary(day, waiting, start, end) {
     const minutes = (Math.min(Date.now(), end) - start) / 60000;
     $("fact-pace").textContent = day?.total && minutes >= 1 ? new Intl.NumberFormat("ja-JP", {maximumFractionDigits: 1})
         .format(day.total / minutes) + "件" : "—";
-    $("fact-people-box").hidden = !ranked;
-    if (ranked) $("fact-people").textContent = day?.posts.length ? number(day.posts.length) + "人" : "—";
+    const people = day?.people?.total ?? (ranked ? day?.posts.length : 0);
+    $("fact-people-box").hidden = !ranked && !day?.people;
+    $("fact-people").textContent = people ? number(people) + "人" : "—";
 }
 
 const timeLabel = minutes => {
@@ -277,6 +278,134 @@ function chartFor(day, partial, waiting = false) {
     $("hour-prev").disabled = hour === 0;
     $("hour-next").disabled = hour === eventHours - 1;
 }
+
+/* ---------- Head counts: how the total grew, and who was around each hour ---------- */
+const peopleBars = [];
+let peopleSignature = "", peopleCentred = null;
+
+function peopleScale(node, plot, max) {
+    const limit = Math.max(1, max) / .86, step = niceStep(max);
+    plot.style.setProperty("--grid", 100 * step / limit + "%");
+    const marks = [];
+    for (let value = 0; value <= limit; value += step) {
+        const mark = document.createElement("span");
+        mark.textContent = number(value);
+        mark.style.bottom = 100 * value / limit + "%";
+        marks.push(mark);
+    }
+    node.replaceChildren(...marks);
+    return limit;
+}
+
+function buildPeople(count) {
+    if (peopleBars.length === count) return;
+    peopleBars.length = 0;
+    $("people-hours").closest(".chart-scroll").style.setProperty("--event-hours", count);
+    $("people-hours").replaceChildren();
+    $("people-labels").replaceChildren();
+    $("people-body").replaceChildren();
+    for (let hour = 0; hour < count; hour++) {
+        const bar = document.createElement("button"), fill = document.createElement("i"), amount = document.createElement("span");
+        bar.type = "button";
+        bar.className = "hour-bar";
+        fill.setAttribute("aria-hidden", "true");
+        amount.className = "hour-value";
+        amount.setAttribute("aria-hidden", "true");
+        bar.append(fill, amount);
+        bar.addEventListener("click", () => chooseHour(hour));
+        bar.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") chooseHour(hour); });
+        bar.addEventListener("keydown", event => {
+            const next = peopleBars[hour + (event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : NaN)];
+            if (!next) return;
+            event.preventDefault();
+            next.bar.focus();
+            chooseHour(peopleBars.indexOf(next));
+        });
+        const tick = document.createElement("span");
+        tick.className = "hour-tick";
+        tick.textContent = hourLabel(hour).slice(0, 2);
+        const row = document.createElement("tr"), heading = document.createElement("th");
+        heading.scope = "row";
+        heading.textContent = rangeLabel(hour);
+        const cells = Array.from({length: 3}, () => document.createElement("td"));
+        row.append(heading, ...cells);
+        $("people-hours").append(bar);
+        $("people-labels").append(tick);
+        $("people-body").append(row);
+        peopleBars.push({bar, fill, amount, tick, cells});
+    }
+    const every = count > 12 ? 6 : 3;
+    $("growth-labels").replaceChildren(...Array.from({length: Math.floor(count / every) + 1}, (_, index) => {
+        const mark = document.createElement("span");
+        mark.textContent = hourLabel(index * every);
+        mark.style.left = 100 * index * every / count + "%";
+        return mark;
+    }));
+}
+
+function paintPeople(day, hidden, start, end) {
+    const people = day?.people;
+    $("people").hidden = hidden || !people;
+    if ($("people").hidden) return;
+    const count = people.hours.length;
+    buildPeople(count);
+    const passed = Math.min(1, Math.max(0, (Math.min(Date.now(), end) - start) / (end - start)));
+    const hour = hourBars.findIndex(({bar}) => bar.getAttribute("aria-pressed") === "true");
+    const signature = JSON.stringify([people, hour, Math.floor(passed * count * 12), startMinutes]);
+    if (signature === peopleSignature) return;
+    peopleSignature = signature;
+
+    const sums = [];
+    people.joined.reduce((sum, value, index) => sums[index] = sum + value, 0);
+    const top = peopleScale($("growth-scale"), $("growth"), people.total);
+    const slots = people.joined.length, points = [[0, 0]];
+    for (let index = 0; index < slots && index / slots < passed; index++)
+        points.push([100 * Math.min((index + 1) / slots, passed), 100 * sums[index] / top]);
+    const trace = points.map(([x, y]) => x.toFixed(3) + " " + (100 - y).toFixed(3)).join("L");
+    const last = points.at(-1);
+    $("growth").querySelector(".line").setAttribute("d", "M" + trace);
+    $("growth").querySelector(".area").setAttribute("d", "M" + trace + "L" + last[0].toFixed(3) + " 100L0 100Z");
+    const now = $("growth").querySelector(".growth-now");
+    now.style.setProperty("--x", last[0] + "%");
+    now.style.setProperty("--y", last[1] + "%");
+    now.classList.toggle("early", last[0] < 25);
+    now.firstElementChild.textContent = number(people.total) + "人";
+    $("growth").style.setProperty("--from", 100 * hour / count + "%");
+    $("growth").style.setProperty("--wide", 100 / count + "%");
+    $("growth").setAttribute("aria-label", "合計参加人数の推移。現在" + number(people.total) + "人");
+
+    const max = Math.max(...people.hours), peak = people.hours.indexOf(max);
+    const limit = peopleScale($("people-scale"), $("people-hours"), max);
+    const fresh = people.hours.map((_, index) => people.joined.slice(index * 4, index * 4 + 4).reduce((a, b) => a + b, 0));
+    for (const [index, {bar, fill, amount, tick, cells}] of peopleBars.entries()) {
+        const value = people.hours[index], future = index / count >= passed;
+        bar.setAttribute("aria-pressed", String(index === hour));
+        bar.setAttribute("aria-label", rangeLabel(index) + "、" + (future ? "まだ始まっていません" : number(value) + "人"));
+        bar.dataset.peak = String(max > 0 && index === peak);
+        bar.classList.toggle("beside", Math.abs(index - hour) === 1);   // two numbers would touch
+        bar.style.setProperty("--total-height", 100 * value / limit + "%");
+        fill.style.setProperty("--height", 100 * value / limit + "%");
+        amount.textContent = future ? "–" : number(value);
+        tick.classList.toggle("on", index === hour);
+        [value, fresh[index], sums[index * 4 + 3]].forEach((part, col) => { cells[col].textContent = future ? "–" : number(part); });
+    }
+    if (hour !== peopleCentred) {
+        peopleCentred = hour;
+        const {bar} = peopleBars[hour], scroller = bar.closest(".chart-scroll");
+        if (scroller.scrollWidth > scroller.clientWidth) scroller.scrollTo({
+            left: bar.offsetLeft + bar.offsetWidth / 2 - scroller.clientWidth / 2, behavior: reduced.matches ? "auto" : "smooth"});
+    }
+    const title = document.createElement("b");
+    title.textContent = rangeLabel(hour);
+    $("people-detail").replaceChildren(title, hour / count >= passed ? "この時間はまだ始まっていません。"
+        : "参加\u00a0" + number(people.hours[hour]) + "人　うち初参加\u00a0" + number(fresh[hour]) + "人　ここまでの合計\u00a0"
+            + number(sums[hour * 4 + 3]) + "人");
+}
+for (const type of ["pointermove", "click"]) $("growth").addEventListener(type, event => {
+    if (type === "pointermove" && event.pointerType !== "mouse") return;
+    const box = $("growth").getBoundingClientRect();
+    chooseHour(Math.min(eventHours - 1, Math.max(0, Math.floor((event.clientX - box.left) / box.width * eventHours))));
+});
 
 const profileAddress = name => "https://scratch.mit.edu/users/" + encodeURIComponent(name) + "/";
 
@@ -547,6 +676,7 @@ function render() {
         const empty = emptySummary(slots);
         buildChart(slots, Number(report.start.slice(11,13))*60+Number(report.start.slice(14,16)));
         chartFor(empty,true);
+        paintPeople(null, true);
         paintRanking($("post-rank"),[],true,true);
         paintRanking($("reply-rank"),[],true,true);
         return;
@@ -564,6 +694,7 @@ function render() {
     $("roots").textContent = waiting ? "–" : number(active.roots);
     $("replies").textContent = waiting ? "–" : number(active.replies);
     chartFor(active, partial, waiting);
+    paintPeople(active, waiting || partial, start, end);
     paintRanking($("post-rank"), active.posts, partial, shown !== marker);
     paintRanking($("reply-rank"), active.received, partial, shown !== marker);
     $("coverage").textContent = "公開コメントを集計。返信は開始前8日間から終了までに作られたスレッドが対象です。"
