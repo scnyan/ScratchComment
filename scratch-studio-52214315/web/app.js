@@ -693,6 +693,9 @@ function paintShowcase(data) {
     const previous = Number((total.dataset.digits ?? "").replaceAll(",",""));
     slideNumber(total,next,data && data.total<previous ? -1 : 1);
     total.setAttribute("aria-label",data ? "コメント合計 " + next + "件" : "コメント合計、集計前");
+    const people = data?.people?.total ?? (ranked ? data?.posts?.length : 0);
+    $("hero-people").hidden = !people;
+    if (people) $("hero-people").querySelector("b").textContent = number(people);
 
     if (!ranked) return;
     for (const [index,row] of podiumRows.entries()) {

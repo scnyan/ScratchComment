@@ -112,6 +112,10 @@ def draw(state, numbers, packet, now):
         counts(c, total, roots, replies)
     c.text(f"{when(begin)}～{until}", 14, 284, "#ffffff", 2)
     note = {"wait": "開始前", "live": f"{now:%H:%M}更新", "final": "最終結果"}[state]
+    people = (packet["today"].get("people") or {}).get("total")
+    if numbers and people:
+        x = c.text("参加 ", 14, 321, "#5ee08f", 2)
+        c.text(f"{people}人", x, 321, "#ffffff", 2)
     c.text(note, W - 14, 321, "#9fb2d8", 2, right=True)
     return c.png()
 
