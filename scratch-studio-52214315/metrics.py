@@ -193,7 +193,8 @@ class Homes:
 SETTLE = timedelta(minutes=2)
 HOUR = timedelta(hours=1)
 CLOSED_FOR = timedelta(minutes=10)  # A short closure, such as while the hosts calm things down, does not end the event
-LOOK_INTERVAL = 30
+CLOSED_FOR_ANNOUNCED = timedelta(minutes=2)  # Enough once the announced closing time has come
+LOOK_INTERVAL = 10
 INTERVAL = 12
 MAX_PAGES = 5000  # 200,000 comments; the nine-hour trial had about 15,000 root comments
 ROOT_LOOKBACK = timedelta(days=8)
@@ -272,7 +273,7 @@ class Feed:
     def snapshot(self):
         with self.changed:
             packet = self.packet
-        if self.event.ranked:
+        if self.event.shows_ranking():
             return packet
         today = {key: value for key, value in packet["today"].items() if key not in ("posts", "received")}
         return {**packet, "today": today}
@@ -368,7 +369,9 @@ class Feed:
         if not self.closed and self.event.start + whole * HOUR == reached:
             whole += 1
         self.event = replace(self.event, end=max(self.planned_end, self.event.start + whole * HOUR))
-        return now >= self.planned_end + SETTLE and self.shut and now - self.closed >= CLOSED_FOR
+        announced = self.event.closing and self.closed and self.closed >= self.event.closing - SETTLE
+        return (now >= self.planned_end + SETTLE and self.shut
+                and now - self.closed >= (CLOSED_FOR_ANNOUNCED if announced else CLOSED_FOR))
 
     def _run(self):
         self._restore()

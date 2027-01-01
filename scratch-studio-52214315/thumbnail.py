@@ -31,7 +31,7 @@ def state_of(packet, now):
     if not packet["ready"]:
         return None
     today = packet["today"]
-    return "final" if packet["finished"] else "live", (today["total"], today["roots"], today["replies"])
+    return "final" if packet["finished"] else "live", (today["total"], today["roots"], today["replies"], bool(today.get("posts")))
 
 
 class Canvas:
@@ -65,8 +65,37 @@ class Canvas:
                 + part(b"IDAT", zlib.compress(raw, 9)) + part(b"IEND", b""))
 
 
+def counts(c, total, roots, replies):
+    k = min(10, (W - 84) // (8 * len(str(total))))
+    x = (W - 8 * k * len(str(total)) - 56) // 2
+    x = c.text(total, x, 54 + (10 - k) * 8, "#ffd54a", k)
+    c.text("件", x + 8, 54 + (10 - k) * 8 + 13 * k - 40, "#ffffff", 3)
+    c.rect(0, 222, W, 56, "#1b2436")
+    x = c.text("コメント ", 14, 234, "#7cc4ff", 2)
+    c.text(roots, x, 234, "#ffffff", 2)
+    x = c.text("返信 ", 268, 234, "#8be0b4", 2)
+    c.text(replies, x, 234, "#ffffff", 2)
+
+
+def ranking(c, total, roots, replies, top):
+    """The total, smaller, above the three people with the most comments."""
+    x = c.text(total, 14, 52, "#ffd54a", 5)
+    c.text("件", x + 6, 84, "#ffffff", 3)
+    c.text("コメント", W - 92, 60, "#7cc4ff", 1, right=True)
+    c.text(roots, W - 14, 52, "#ffffff", 2, right=True)
+    c.text("返信", W - 92, 98, "#8be0b4", 1, right=True)
+    c.text(replies, W - 14, 90, "#ffffff", 2, right=True)
+    c.rect(0, 140, W, 138, "#1b2436")
+    for index, (row, color) in enumerate(zip(top, ("#ffd54a", "#d5dded", "#e8a66b"))):
+        y = 146 + 44 * index
+        c.text(f"{row['rank']}位", 14, y, color, 2)
+        name = "".join(letter if letter in FONT else "?" for letter in row["name"])
+        c.text(name, 64, y, "#ffffff", 2)
+        c.text(row["count"], W - 14, y, color, 2, right=True)
+
+
 def draw(state, numbers, packet, now):
-    total, roots, replies = numbers or (0, 0, 0)
+    total, roots, replies, ranked = numbers or (0, 0, 0, False)
     begin, end = (datetime.fromisoformat(packet[key]) for key in ("start", "end"))
     closed = packet.get("closed")
     when = lambda t: f"{t.month}/{t.day} {t:%H:%M}"
@@ -77,15 +106,10 @@ def draw(state, numbers, packet, now):
     c.rect(0, 0, W, 44, "#2f6fd6")
     c.rect(0, 44, W, 178, "#1a2c55")
     c.text("悪魔合体 総コメント数", 14, 6, "#ffffff", 2)
-    k = min(10, (W - 84) // (8 * len(str(total))))
-    x = (W - 8 * k * len(str(total)) - 56) // 2
-    x = c.text(total, x, 54 + (10 - k) * 8, "#ffd54a", k)
-    c.text("件", x + 8, 54 + (10 - k) * 8 + 13 * k - 40, "#ffffff", 3)
-    c.rect(0, 222, W, 56, "#1b2436")
-    x = c.text("コメント ", 14, 234, "#7cc4ff", 2)
-    c.text(roots, x, 234, "#ffffff", 2)
-    x = c.text("返信 ", 268, 234, "#8be0b4", 2)
-    c.text(replies, x, 234, "#ffffff", 2)
+    if ranked:
+        ranking(c, total, roots, replies, packet["today"]["posts"][:3])
+    else:
+        counts(c, total, roots, replies)
     c.text(f"{when(begin)}～{until}", 14, 284, "#ffffff", 2)
     note = {"wait": "開始前", "live": f"{now:%H:%M}更新", "final": "最終結果"}[state]
     c.text(note, W - 14, 321, "#9fb2d8", 2, right=True)

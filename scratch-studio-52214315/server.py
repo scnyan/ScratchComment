@@ -106,7 +106,7 @@ class RemoteFeed:
 def warm_avatar_batch(origin, next_check):
     candidates = {}
     for event, info in EVENTS.items():
-        if not info.ranked:
+        if not info.shows_ranking():
             continue
         try:
             with urlopen(f"{origin}/api/live?event={event}", timeout=8) as response:
@@ -231,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(origin.read())
 
     def avatar(self, ident):
-        known = any(entry["id"] == ident for key, feed in self.server.feeds.items() if EVENTS[key].ranked
+        known = any(entry["id"] == ident for key, feed in self.server.feeds.items() if EVENTS[key].shows_ranking()
                     for kind in ("posts", "received") for entry in feed.snapshot()["today"][kind])
         if known:
             item = self.server.store.avatar(ident)

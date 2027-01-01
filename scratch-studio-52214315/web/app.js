@@ -641,7 +641,8 @@ function paintRanking(parent, entries, partial, separateDay) {
 }
 
 const initialSchedule = schedules[eventKey];
-const {start: initialStart, ranked} = initialSchedule;
+const {start: initialStart} = initialSchedule;
+let ranked = initialSchedule.ranked;   // turns true when the server starts sending the ranking
 const timer = Object.fromEntries(Array.from(document.querySelectorAll("[data-timer]"), node => [node.dataset.timer, node]));
 let previousUpcoming;
 
@@ -744,6 +745,10 @@ function render() {
     const active = report.today ?? (waiting ? emptySummary(slots) : null);
     const marker = report.start + (waiting ? "/waiting" : "/live");
     const partial = !waiting && !report.ready;
+    if (!ranked && active?.posts && !waiting) {
+        ranked = true;
+        showRankings();
+    }
     updateCountdown(now);
     paintClock(now);
     paintShowcase(!waiting && (report.ready || report.finished) ? active : null);
@@ -880,10 +885,11 @@ for (const key of Object.keys(schedules)) {
     else $(key + "-tab").removeAttribute("aria-current");
 }
 $("event-label").textContent = initialSchedule.label;
-if (!ranked) {
-    $("rankings").hidden = true;
-    $("dock-rank").hidden = true;
+function showRankings() {
+    $("rankings").hidden = !ranked;
+    $("dock-rank").hidden = !ranked;
 }
+showRankings();
 
 /* ---------- Ranking: show everyone, find one person ---------- */
 function filterRanks() {
