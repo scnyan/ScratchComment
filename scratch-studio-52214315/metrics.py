@@ -52,7 +52,7 @@ def rank(counter, names, breakdown=None):
     return rows
 
 
-def summarize(roots, replies, event, stop):
+def summarize(roots, replies, event, stop, homes=None):
     start = event.start
     hours = (event.end - start) // timedelta(hours=1)
     authors = {entry.author_id: entry.username
@@ -90,6 +90,18 @@ def summarize(roots, replies, event, stop):
     joined = Counter(first.values())
     result["people"] = {"total": len(first), "hours": [len(people) for people in present],
                         "joined": [joined[quarter] for quarter in range(hours * 4)]}
+    if homes is not None:
+        # The same counts split by home studio: るる雑, 過疎スタ, unknown
+        def split(people):
+            groups = [0, 0, 0]
+            for person in people:
+                groups[homes.get(person, 2)] += 1
+            return groups
+        arrivals = [[] for _ in range(hours * 4)]
+        for person, quarter in first.items():
+            arrivals[quarter].append(person)
+        result["people"]["homes"] = {"hours": [split(people) for people in present],
+                                     "joined": [split(people) for people in arrivals]}
     result["posts"] = rank(result.pop("send"), authors, result.pop("authored_roots"))
     result["received"] = rank(result.pop("receive"), authors)
     return result
@@ -135,6 +147,36 @@ class ScratchSource:
             raise
 
 
+HOME_STUDIOS = (52261259, 51980154)  # るる雑, 過疎スタ
+HOME_WINDOW = timedelta(days=5)
+HOME_SHARE = .6
+
+
+def sort_homes(counts):
+    """A person belongs to the studio that holds at least 60% of their comments from before the event."""
+    homes = {}
+    for person in {person for count in counts for person in count}:
+        written = [count[person] for count in counts]
+        if max(written) >= HOME_SHARE * sum(written):
+            homes[person] = written.index(max(written))
+    return homes
+
+
+def read_homes(start, sources=None):
+    """Count who wrote in each home studio during the days before the event, so the event itself never moves anyone."""
+    def count(source):
+        written = {}
+        for page in range(MAX_PAGES):
+            rows, size = source.page(page * PAGE)
+            written.update((row.id, row.author_id) for row in rows
+                           if row.author_id and start - HOME_WINDOW <= row.when < start)
+            if size < PAGE or (rows and rows[-1].when < start - HOME_WINDOW):
+                break
+        return Counter(written.values())
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="scratch-homes") as pool:
+        return sort_homes(list(pool.map(count, sources or [ScratchSource(studio) for studio in HOME_STUDIOS])))
+
+
 SETTLE = timedelta(minutes=2)
 INTERVAL = 12
 MAX_PAGES = 5000  # 200,000 comments; the nine-hour trial had about 15,000 root comments
@@ -155,6 +197,7 @@ class Feed:
         self.roots = None
         self.threads = {}
         self.live_since = None
+        self.homes = None
         self.pool = ThreadPoolExecutor(max_workers=5, thread_name_prefix="scratch-replies")
         self.reconciler = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scratch-history")
         self.packet = {
@@ -166,6 +209,20 @@ class Feed:
     def start(self):
         if self.event.studio:
             threading.Thread(target=self._run, daemon=True, name=f"scratch-{self.event.key}").start()
+            if self.event.homes:
+                threading.Thread(target=self._find_homes, daemon=True, name="scratch-homes").start()
+
+    def _find_homes(self):
+        while datetime.now(TOKYO) < self.event.start:
+            time.sleep(30)
+        while not self.packet["finished"]:
+            try:
+                self.homes = read_homes(self.event.start)
+                print(f"Home studios known for {len(self.homes)} people", flush=True)
+                return
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                print(f"Home studios: {type(error).__name__}", flush=True)
+                time.sleep(60)
 
     def _restore(self):
         try:
@@ -273,7 +330,7 @@ class Feed:
         replies = {}
         for _, _, rows in self.threads.values():
             replies.update(rows)
-        self._publish(today=summarize(roots, replies, self.event, min(now, self.event.end)),
+        self._publish(today=summarize(roots, replies, self.event, min(now, self.event.end), self.homes),
                       updated=datetime.now(TOKYO).isoformat(), error=None, ready=True, finished=finish)
 
     def _run(self):

@@ -209,6 +209,47 @@ dt {color:var(--muted);font-size:14px}
 .people-detail {margin-top:18px;padding:14px 20px;border-radius:12px;background:var(--surface);font-size:15px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
 .people-detail b {margin-right:14px;font:700 20px/1.2 var(--digits)}
 
+/* The same head counts split by home studio; colours checked against the ground for colour-blind readers */
+.ruru {--home:#a77bff}
+.kaso {--home:#e5484d}
+.unknown {--home:#8b90ad}
+.homes {margin-top:20px}
+.homes .note {margin-top:12px}
+.home-tiles {display:grid;grid-template-columns:1fr 1fr .8fr;gap:12px;margin:0;padding:0;list-style:none}
+.home-tiles li {display:grid;gap:4px;padding:14px 18px 16px;border-radius:12px;background:var(--surface)}
+.home-name,.home-part {display:flex;align-items:center;gap:8px;font-weight:700}
+.home-name::before,.home-part::before {content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--home)}
+.home-tiles b {font:700 clamp(36px,5vw,54px)/1.05 var(--digits);font-variant-numeric:tabular-nums}
+.home-tiles .unknown b {color:var(--muted)}
+.home-tiles small {margin-left:3px;font:700 16px/1 "Noto Sans JP",sans-serif}
+.home-recent {color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.home-share {display:flex;gap:2px;height:14px;margin-top:12px}
+.home-share i {flex:0 1 0;border-radius:3px;background:var(--home);transition:flex-grow .6s var(--ease)}
+.home-share i:first-child {border-radius:7px 3px 3px 7px}
+.home-share i:last-child {border-radius:3px 7px 7px 3px}
+.home {display:none;fill:none;stroke:var(--home);stroke-width:2.5px;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.home.unknown {stroke-width:1.5px}
+.home.now {stroke-dasharray:2 6}
+.home-lines,.home-ends,.by-home {display:none}
+.split .home,.split .home-lines,.split .home-ends {display:block}
+.split .by-home {display:table-cell}
+.split .plain,.split .growth .area,.split .growth .line,.split .growth-now,.split .people-charts .hour-value {display:none}
+.split #growth {margin-right:92px}
+.split #growth-labels {margin-right:92px}
+.home-ends {position:absolute;inset:0 auto 0 100%;width:88px}
+.home-ends span {position:absolute;left:8px;display:flex;align-items:center;gap:5px;transform:translateY(50%);font-size:13px;font-weight:700;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.home-ends span::before {content:"";width:8px;height:8px;border-radius:50%;background:var(--home)}
+.split .people-charts .chart-track {position:relative}
+.home-lines {position:absolute;inset:0 0 auto;height:var(--tall);pointer-events:none}
+.home-lines svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.split .hour-bar i:first-of-type {background:none}
+.split .hour-bar[aria-pressed="true"] {background:#ffffff12}
+.split .people-detail {display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
+.split .people-detail b {margin-right:4px}
+.home-part strong {font:700 24px/1 var(--digits);font-variant-numeric:tabular-nums}
+.home-part {gap:6px}
+.home-whole {color:var(--muted)}
+
 .hour-detail {display:grid;grid-template-columns:auto minmax(0,1fr) minmax(260px,420px);align-items:center;gap:12px 32px;margin-top:18px;padding:16px 20px;border-radius:12px;background:var(--surface)}
 .hour-nav {display:flex;align-items:center;gap:4px;margin-left:-10px}
 .hour-nav h4 {min-width:6.4em;text-align:center;font:700 22px/1.2 var(--digits);font-variant-numeric:tabular-nums}
@@ -351,6 +392,12 @@ a.who:hover {text-decoration:underline}
   .hour-detail {grid-template-columns:minmax(0,1fr);padding:10px 16px 16px}
   .hour-nav {justify-content:space-between}
   .people-charts {grid-template-columns:minmax(0,1fr)}
+  .home-tiles {gap:8px}
+  .home-tiles li {padding:12px 12px 14px}
+  .home-name {font-size:14px}
+  .home-recent {font-size:13px;line-height:1.35}
+  .home-ends span {left:6px;gap:4px;font-size:12px}
+  .split #growth,.split #growth-labels {margin-right:84px}
   .people .chart-track {min-width:calc(var(--event-hours,9)*30px)}
   #hour-summary {text-align:center}
   .podium {grid-template-columns:repeat(2,minmax(0,1fr))}
