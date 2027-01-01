@@ -7,7 +7,7 @@ import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
@@ -114,7 +114,8 @@ def summarize(roots, replies, event, stop, homes=None):
 
 class ScratchSource:
     def __init__(self, studio):
-        self.base = f"{BASE}/{studio}/comments"
+        self.studio = f"{BASE}/{studio}"
+        self.base = f"{self.studio}/comments"
         self.next_request = 0
         self.pace = .12  # Hurry through the first scan after a start, then slow down
         self.throttle = threading.Lock()
@@ -128,6 +129,15 @@ class ScratchSource:
                 if wait is None or (isinstance(error, HTTPError) and error.code < 500 and error.code != 429):
                     raise
                 time.sleep(wait)
+
+    def comments_open(self):
+        request = Request(f"{self.studio}?_={int(time.time())}", headers={"Accept": "application/json",
+                          "User-Agent": "StudioActivityDashboard/1.0"})
+        with urlopen(request, timeout=12) as response:
+            answer = json.load(response)["comments_allowed"]
+        if not isinstance(answer, bool):
+            raise ValueError("Unexpected Scratch response")
+        return answer
 
     def _page(self, offset, root):
         with self.throttle:
@@ -181,6 +191,9 @@ class Homes:
 
 
 SETTLE = timedelta(minutes=2)
+HOUR = timedelta(hours=1)
+CLOSED_FOR = timedelta(minutes=10)  # A short closure, such as while the hosts calm things down, does not end the event
+LOOK_INTERVAL = 30
 INTERVAL = 12
 MAX_PAGES = 5000  # 200,000 comments; the nine-hour trial had about 15,000 root comments
 ROOT_LOOKBACK = timedelta(days=8)
@@ -192,6 +205,12 @@ LIVE_ROOT_OVERLAP = timedelta(minutes=1)
 class Feed:
     def __init__(self, event, store, legacy_path=None, source=None):
         self.event = event
+        self.planned_end = event.end
+        self.key = f"{event.key}:{event.studio}:{event.start.isoformat()}:{event.end.isoformat()}"
+        self.limit = datetime.max.replace(tzinfo=TOKYO) if event.open_end else event.end
+        self.closed = None       # When the comments were first seen closed; None while they are open
+        self.shut = False        # Whether the latest look found them closed
+        self.next_look = 0
         self.store = store
         self.source = source or ScratchSource(event.studio)
         self.legacy_path = legacy_path
@@ -206,6 +225,7 @@ class Feed:
         self.packet = {
             "studio": event.studio, "start": event.start.isoformat(), "end": event.end.isoformat(),
             "event": event.key, "tentative": event.tentative,
+            "openEnd": event.open_end, "closed": None,
             "revision": 0, "updated": None, "ready": False, "error": None,
             "finished": False, "today": summarize({}, {}, event, event.end),
         }
@@ -231,13 +251,17 @@ class Feed:
                 people = json.loads(shipped)["today"].get("people")
                 if people:
                     saved["today"]["people"] = people
-            if all(saved.get(k) == self.packet[k] for k in ("studio", "start", "end")):
-                self._publish(**{key: saved[key] for key in ("today", "finished", "updated", "ready")})
+            end = datetime.fromisoformat(saved["end"]) if saved else None
+            if saved and all(saved.get(k) == self.packet[k] for k in ("studio", "start")) and (
+                    end == self.planned_end or self.event.open_end and end > self.planned_end):
+                self.event = replace(self.event, end=end)
+                self._publish(**{key: saved[key] for key in ("today", "finished", "updated", "ready", "end")},
+                              closed=saved.get("closed") if saved["finished"] else None)
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
     def _key(self):
-        return f"{self.event.key}:{self.event.studio}:{self.event.start.isoformat()}:{self.event.end.isoformat()}"
+        return self.key
 
     def _save(self):
         checkpoint = {**self.packet, "error": None}
@@ -264,7 +288,7 @@ class Feed:
         for page in range(MAX_PAGES):
             rows, count = self.source.page(page * PAGE)
             roots.update((row.id, row) for row in rows
-                         if coverage_start <= row.when < self.event.end
+                         if coverage_start <= row.when < self.limit
                          and (horizon <= row.when or (include_head and page == 0)))
             if count < PAGE or (rows and rows[-1].when < horizon):
                 return roots
@@ -274,7 +298,7 @@ class Feed:
         replies = {}
         for page in range(MAX_PAGES):
             rows, count = self.source.page(page * PAGE, root.id)
-            replies.update((row.id, row) for row in rows if self.event.start <= row.when < self.event.end)
+            replies.update((row.id, row) for row in rows if self.event.start <= row.when < self.limit)
             if count < PAGE:
                 return replies
         raise ValueError("Reply page limit reached")
@@ -324,7 +348,27 @@ class Feed:
         for _, _, rows in self.threads.values():
             replies.update(rows)
         self._publish(today=summarize(roots, replies, self.event, min(now, self.event.end), self.homes),
-                      updated=datetime.now(TOKYO).isoformat(), error=None, ready=True, finished=finish)
+                      updated=datetime.now(TOKYO).isoformat(), error=None, ready=True, finished=finish,
+                      end=self.event.end.isoformat(), closed=self.closed and self.closed.isoformat(timespec="seconds"))
+
+    def _follow(self, now):
+        """Keep the end of an open-ended event ahead of the clock. Returns whether the event is over."""
+        if not self.event.open_end:
+            return now >= self.event.end + SETTLE
+        if time.monotonic() >= self.next_look:
+            self.next_look = time.monotonic() + LOOK_INTERVAL
+            try:
+                self.shut = not self.source.comments_open()
+                self.closed = (self.closed or now) if self.shut else None
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.shut = False   # Not knowing never ends the event
+                print(f"Studio state: {type(error).__name__}", flush=True)
+        reached = self.closed or now
+        whole = -((self.event.start - reached) // HOUR)   # hours begun by then, rounded up
+        if not self.closed and self.event.start + whole * HOUR == reached:
+            whole += 1
+        self.event = replace(self.event, end=max(self.planned_end, self.event.start + whole * HOUR))
+        return now >= self.planned_end + SETTLE and self.shut and now - self.closed >= CLOSED_FOR
 
     def _run(self):
         self._restore()
@@ -338,7 +382,7 @@ class Feed:
                 continue
             try:
                 if not self.packet["finished"]:
-                    finish = now >= self.event.end + SETTLE
+                    finish = self._follow(now)
                     if scan is not None and scan.done():
                         completed, scan = scan, None
                         reconcile_after = time.monotonic() + RECONCILE_INTERVAL
@@ -350,6 +394,7 @@ class Feed:
                             self.source.pace = .24
                     if finish:
                         if scan is None:
+                            self.source.pace = .12
                             self.roots, self.threads = self._scan(self.threads, finish=True)
                             self._publish_result(datetime.now(TOKYO), finish=True)
                     else:

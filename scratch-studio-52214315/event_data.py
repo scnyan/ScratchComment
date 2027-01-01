@@ -16,10 +16,11 @@ class Event:
     tentative: bool
     ranked: bool = True  # False: per-user counts are stored, but never served by the site or its API
     homes: bool = False  # True: head counts are also split by home studio (るる雑 / 過疎スタ / both / unknown)
+    open_end: bool = False  # True: goes on past the planned end until the studio's comments stay closed
 
 
-def schedule(key, studio, start, end, tentative=False, ranked=True, homes=False):
-    return Event(key, studio, datetime.fromisoformat(start), datetime.fromisoformat(end), tentative, ranked, homes)
+def schedule(key, studio, start, end, tentative=False, ranked=True, homes=False, open_end=False):
+    return Event(key, studio, datetime.fromisoformat(start), datetime.fromisoformat(end), tentative, ranked, homes, open_end)
 
 
 TRIAL = schedule("trial", 52214315, "2026-12-05T18:00:00+09:00", "2026-12-06T03:00:00+09:00")
@@ -31,6 +32,7 @@ MAIN = schedule(
     tentative=os.environ.get("MAIN_CONFIRMED", "1") != "1",
     ranked=False,
     homes=True,
+    open_end=True,   # Extended: it ends when the hosts close the comments
 )
 CHRISTMAS = schedule("christmas", 51999990, "2026-12-24T19:00:00+09:00", "2026-12-24T22:00:00+09:00", ranked=False)
 EVENTS = {event.key: event for event in (TRIAL, CHRISTMAS, MAIN)}

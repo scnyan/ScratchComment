@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 
-from event_data import TOKYO
+from event_data import MAIN, TOKYO
 
 FONT = json.loads(Path(__file__).with_name("thumbnail_font.json").read_text(encoding="utf-8"))
 W, H = 480, 360
@@ -68,7 +68,11 @@ class Canvas:
 def draw(state, numbers, packet, now):
     total, roots, replies = numbers or (0, 0, 0)
     begin, end = (datetime.fromisoformat(packet[key]) for key in ("start", "end"))
+    closed = packet.get("closed")
     when = lambda t: f"{t.month}/{t.day} {t:%H:%M}"
+    until = when(end)
+    if packet.get("openEnd") and now >= MAIN.end:
+        until = when(datetime.fromisoformat(closed)) if state == "final" and closed else "延長中"
     c = Canvas("#0e1420")
     c.rect(0, 0, W, 44, "#2f6fd6")
     c.rect(0, 44, W, 178, "#1a2c55")
@@ -82,7 +86,7 @@ def draw(state, numbers, packet, now):
     c.text(roots, x, 234, "#ffffff", 2)
     x = c.text("返信 ", 268, 234, "#8be0b4", 2)
     c.text(replies, x, 234, "#ffffff", 2)
-    c.text(f"{when(begin)}～{when(end)}", 14, 284, "#ffffff", 2)
+    c.text(f"{when(begin)}～{until}", 14, 284, "#ffffff", 2)
     note = {"wait": "開始前", "live": f"{now:%H:%M}更新", "final": "最終結果"}[state]
     c.text(note, W - 14, 321, "#9fb2d8", 2, right=True)
     return c.png()

@@ -14,7 +14,7 @@ const schedules = {
         tentative: false, ranked: true, label: "お試し合併"},
     christmas: {studio: 51999990, start: "2026-12-24T19:00:00+09:00", end: "2026-12-24T22:00:00+09:00",
         tentative: false, ranked: false, label: "クリスマス"},
-    main: {studio: 52286070, start: "2026-12-31T18:00:00+09:00", end: "2027-01-01T18:00:00+09:00",
+    main: {studio: 52286070, start: "2026-12-31T18:00:00+09:00", end: "2027-01-01T18:00:00+09:00", openEnd: true,
         tentative: false, ranked: false, label: "年越し本番"},
 };
 const requested = new URLSearchParams(location.search).get("event");
@@ -369,7 +369,7 @@ function paintGrowth(plot, scale, sums, total, unit, name, passed, hour, count) 
     plot.setAttribute("aria-label", name + "の推移。現在" + number(total) + unit);
 }
 const running = values => { let sum = 0; return values.map(value => sum += value); };
-const passedShare = (start, end) => Math.min(1, Math.max(0, (Math.min(Date.now(), end) - start) / (end - start)));
+const passedShare = (start, end) => current?.finished ? 1 : Math.min(1, Math.max(0, (Math.min(Date.now(), end) - start) / (end - start)));
 const pressedHour = () => hourBars.findIndex(({bar}) => bar.getAttribute("aria-pressed") === "true");
 
 let totalSignature = "";
@@ -725,7 +725,7 @@ function paintShowcase(data) {
 
 // The running clock belongs to a running count; a finished event shows when it ended
 function paintClock(now) {
-    write($("clock"), current?.finished ? eventFormat.format(Date.parse(current.end)) + " JST"
+    write($("clock"), current?.finished ? eventFormat.format(Date.parse(current.closed ?? current.end)) + " JST"
         : clockFormat.format(now) + " JST");
 }
 
@@ -733,8 +733,10 @@ function render() {
     const report = current ?? initialSchedule;
     const start = Date.parse(report.start);
     const end = Date.parse(report.end);
-    const from = eventFormat.format(start), until = eventFormat.format(end);
-    const range = from + " 〜 " + (from.split(" ")[0] === until.split(" ")[0] ? until.split(" ")[1] : until) + " JST";
+    const ended = report.closed ? Math.max(Date.parse(report.closed), Date.parse(schedules[eventKey].end)) : end;
+    const from = eventFormat.format(start), until = eventFormat.format(ended);
+    // An open-ended event runs until the studio closes its comments
+    const range = report.openEnd && !report.finished ? from + " 〜 コメント欄が閉じるまで" : from + " 〜 " + (from.split(" ")[0] === until.split(" ")[0] ? until.split(" ")[1] : until) + " JST";
     const now = Date.now();
     const upcoming = now < start;
     const waiting = !report.studio || upcoming;
@@ -757,7 +759,7 @@ function render() {
         $("pending-link").hidden = Boolean(report.studio);
         loadPast();
     }
-    paintSummary(waiting ? null : active, waiting, start, end);
+    paintSummary(waiting ? null : active, waiting, start, ended);
     const eventLink = $("event-link");
     eventLink.hidden = !report.studio;
     if (report.studio) eventLink.href = "https://scratch.mit.edu/studios/" + report.studio + "/comments/";
@@ -768,7 +770,7 @@ function render() {
     else if (!current) label = "集計サーバーに接続中";
     else if (report.finished) label = "計測終了";
     else if (report.error) label = "Scratchから再取得中";
-    else if (now >= end) label = "最終集計中";
+    else if (report.openEnd ? report.closed && now >= Date.parse(schedules[eventKey].end) : now >= end) label = "最終集計中";
     else if (partial || stale) label = "集計を更新中";
     state.dataset.mode = waiting ? "waiting" : report.finished ? "finished" : label === "ライブ集計中" ? "live" : "loading";
     state.lastElementChild.textContent = label;
