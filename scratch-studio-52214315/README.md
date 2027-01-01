@@ -39,4 +39,6 @@ localhost では、再生中に `dispatchEvent(new CustomEvent("opening:seek", {
 
 ## Scratch作品のサムネイル
 
+2027-01-01 の年越し終了後に更新を停止しました（`SCRATCH_SESSION_ID` を空にしています）。次回使うときは、`thumbnail.py` の作品と対象の回を確認し、新しいセッションを設定してください。
+
 環境変数 `SCRATCH_SESSION_ID`（作品の持ち主 `64-5` のセッション）があるときだけ、作品 `1454068777` のサムネイルを年越しの件数に更新します（`thumbnail.py`）。件数が変わったときに最短60秒間隔で送り、最終結果を送ったら止まります。クラウド変数には接続しません。ドット文字の字形は `thumbnail_font.json` にあります。
