@@ -1,6 +1,8 @@
 """Collect public Scratch comments in the Akumagattai event window."""
 
+import hmac
 import json
+import os
 import threading
 import time
 from collections import Counter
@@ -62,6 +64,7 @@ def summarize(roots, replies, event, stop, homes=None):
                          "hours": [0] * hours,
                          "quarters": [[0, 0] for _ in range(hours * 4)]}
     present = [set() for _ in range(hours)]   # who wrote in each hour
+    around = [set() for _ in range(hours * 4)]  # the same for each quarter of an hour
     first = {}                                # author -> the quarter of their first comment
     for item in [*roots.values(), *replies.values()]:
         if not start <= item.when < stop:
@@ -73,6 +76,7 @@ def summarize(roots, replies, event, stop, homes=None):
         if item.author_id in authors:
             result["send"][item.author_id] += 1
             present[quarter // 4].add(item.author_id)
+            around[quarter].add(item.author_id)
             first[item.author_id] = min(quarter, first.get(item.author_id, quarter))
         if item.root:
             result["replies"] += 1
@@ -91,16 +95,17 @@ def summarize(roots, replies, event, stop, homes=None):
     result["people"] = {"total": len(first), "hours": [len(people) for people in present],
                         "joined": [joined[quarter] for quarter in range(hours * 4)]}
     if homes is not None:
-        # The same counts split by home studio: るる雑, 過疎スタ, unknown
+        # The same counts split by home studio: るる雑, 過疎スタ, both, unknown
         def split(people):
-            groups = [0, 0, 0]
+            groups = [0, 0, 0, 0]
             for person in people:
-                groups[homes.get(person, 2)] += 1
+                groups[homes[person]] += 1
             return groups
         arrivals = [[] for _ in range(hours * 4)]
         for person, quarter in first.items():
             arrivals[quarter].append(person)
-        result["people"]["homes"] = {"hours": [split(people) for people in present],
+        result["people"]["sides"] = {"hours": [split(people) for people in present],
+                                     "quarters": [split(people) for people in around],
                                      "joined": [split(people) for people in arrivals]}
     result["posts"] = rank(result.pop("send"), authors, result.pop("authored_roots"))
     result["received"] = rank(result.pop("receive"), authors)
@@ -111,6 +116,7 @@ class ScratchSource:
     def __init__(self, studio):
         self.base = f"{BASE}/{studio}/comments"
         self.next_request = 0
+        self.pace = .12  # Hurry through the first scan after a start, then slow down
         self.throttle = threading.Lock()
 
     def page(self, offset, root=0):
@@ -128,7 +134,7 @@ class ScratchSource:
             delay = self.next_request - time.monotonic()
             if delay > 0:
                 time.sleep(delay)
-            self.next_request = time.monotonic() + 0.24
+            self.next_request = time.monotonic() + self.pace
         path = f"/{root}/replies" if root else ""
         cache_period = int(time.time() // 10)
         url = f"{self.base}{path}?limit={PAGE}&offset={offset}&_={cache_period}"
@@ -147,34 +153,31 @@ class ScratchSource:
             raise
 
 
-HOME_STUDIOS = (52261259, 51980154)  # るる雑, 過疎スタ
-HOME_WINDOW = timedelta(days=5)
-HOME_SHARE = .6
+class Homes:
+    """Which studio a commenter usually writes in, worked out before the event was over.
 
+    The repository is public, so people are stored only as keyed hashes; without HOMES_KEY the file says nothing.
+    Groups: 0 るる雑, 1 過疎スタ, 2 both, 3 unknown.
+    """
 
-def sort_homes(counts):
-    """A person belongs to the studio that holds at least 60% of their comments from before the event."""
-    homes = {}
-    for person in {person for count in counts for person in count}:
-        written = [count[person] for count in counts]
-        if max(written) >= HOME_SHARE * sum(written):
-            homes[person] = written.index(max(written))
-    return homes
+    def __init__(self, key, table):
+        self.key = key.encode()
+        self.table = table
+        self.known = {}
 
+    @staticmethod
+    def label(key, person):
+        return hmac.new(key, str(person).encode(), "sha256").hexdigest()[:16]
 
-def read_homes(start, sources=None):
-    """Count who wrote in each home studio during the days before the event, so the event itself never moves anyone."""
-    def count(source):
-        written = {}
-        for page in range(MAX_PAGES):
-            rows, size = source.page(page * PAGE)
-            written.update((row.id, row.author_id) for row in rows
-                           if row.author_id and start - HOME_WINDOW <= row.when < start)
-            if size < PAGE or (rows and rows[-1].when < start - HOME_WINDOW):
-                break
-        return Counter(written.values())
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="scratch-homes") as pool:
-        return sort_homes(list(pool.map(count, sources or [ScratchSource(studio) for studio in HOME_STUDIOS])))
+    def __getitem__(self, person):
+        if person not in self.known:
+            self.known[person] = self.table.get(self.label(self.key, person), 3)
+        return self.known[person]
+
+    @classmethod
+    def load(cls):
+        path, key = Path(__file__).with_name("homes.json"), os.environ.get("HOMES_KEY")
+        return cls(key, json.loads(path.read_text(encoding="utf-8"))) if key and path.is_file() else None
 
 
 SETTLE = timedelta(minutes=2)
@@ -197,7 +200,7 @@ class Feed:
         self.roots = None
         self.threads = {}
         self.live_since = None
-        self.homes = None
+        self.homes = Homes.load() if event.homes else None
         self.pool = ThreadPoolExecutor(max_workers=5, thread_name_prefix="scratch-replies")
         self.reconciler = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scratch-history")
         self.packet = {
@@ -209,20 +212,10 @@ class Feed:
     def start(self):
         if self.event.studio:
             threading.Thread(target=self._run, daemon=True, name=f"scratch-{self.event.key}").start()
-            if self.event.homes:
-                threading.Thread(target=self._find_homes, daemon=True, name="scratch-homes").start()
 
-    def _find_homes(self):
-        while datetime.now(TOKYO) < self.event.start:
-            time.sleep(30)
-        while not self.packet["finished"]:
-            try:
-                self.homes = read_homes(self.event.start)
-                print(f"Home studios known for {len(self.homes)} people", flush=True)
-                return
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                print(f"Home studios: {type(error).__name__}", flush=True)
-                time.sleep(60)
+    def settled(self):
+        """Whether the numbers are current, not just the last ones stored before a restart."""
+        return self.packet["finished"] or self.roots is not None or datetime.now(TOKYO) < self.event.start
 
     def _restore(self):
         try:
@@ -354,6 +347,7 @@ class Feed:
                             # Catch the roots that appeared while the historical scan was running.
                             self.roots, self.threads = roots, threads
                             self.live_since = scan_started
+                            self.source.pace = .24
                     if finish:
                         if scan is None:
                             self.roots, self.threads = self._scan(self.threads, finish=True)

@@ -225,11 +225,12 @@ dt {color:var(--muted);font-size:14px}
 .home-recent {color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
 .home-share {display:flex;gap:2px;height:14px;margin-top:12px}
 .home-share i {flex:0 1 0;border-radius:3px;background:var(--home);transition:flex-grow .6s var(--ease)}
+.home-share .both {background:repeating-linear-gradient(135deg,#a77bff 0 5px,#e5484d 5px 10px)}
+.home-both {margin-top:12px;font-size:15px;font-weight:700}
 .home-share i:first-child {border-radius:7px 3px 3px 7px}
 .home-share i:last-child {border-radius:3px 7px 7px 3px}
 .home {display:none;fill:none;stroke:var(--home);stroke-width:2.5px;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .home.unknown {stroke-width:1.5px}
-.home.now {stroke-dasharray:2 6}
 .home-lines,.home-ends,.by-home {display:none}
 .split .home,.split .home-lines,.split .home-ends {display:block}
 .split .by-home {display:table-cell}

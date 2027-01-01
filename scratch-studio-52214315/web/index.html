@@ -47,8 +47,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+JP:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/style.css?v=homes1">
-<script defer fetchpriority="high" src="/app.js?v=homes1"></script>
+<link rel="stylesheet" href="/style.css?v=homes4">
+<script defer fetchpriority="high" src="/app.js?v=homes4"></script>
 <script defer fetchpriority="high" src="/opening.js?v=ink6" onerror="document.documentElement.classList.remove('opening-boot')"></script>
 <script defer src="/run.js?v=2b"></script>
 <script defer src="/scene.js?v=1b"></script>
@@ -210,8 +210,9 @@
               <li class="kaso"><span class="home-name">過疎スタ民</span><b id="home-1">—</b><span class="home-recent" id="home-recent-1"></span></li>
               <li class="unknown"><span class="home-name">不明</span><b id="home-2">—</b><span class="home-recent" id="home-recent-2"></span></li>
             </ul>
-            <div class="home-share" id="home-share" role="img"><i class="ruru"></i><i class="kaso"></i><i class="unknown"></i></div>
-            <p class="note">年越し前の5日間に、るる雑と過疎スタのどちらのスタジオへ多くコメントしていたかで自動的に分けた目安です。どちらにも書いていない人や、同じくらい書いていた人は「不明」です。</p>
+            <div class="home-share" id="home-share" role="img"><i class="ruru"></i><i class="both"></i><i class="kaso"></i><i class="unknown"></i></div>
+            <p class="home-both" id="home-both"></p>
+            <p class="note">年越し前に、るる雑と過疎スタのどちらのスタジオへ多く書いていたかで分けた目安です。書き込みが見つからない人は入っているスタジオで分け、手がかりがない人は「不明」にしています。</p>
           </div>
           <div class="people-charts" id="people-charts">
             <figure>
@@ -221,7 +222,7 @@
                 <div>
                   <div class="growth" id="growth" role="img">
                     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line" vector-effect="non-scaling-stroke"/></svg>
-                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="home unknown"/><path class="home ruru"/><path class="home kaso"/><path class="home unknown now"/><path class="home ruru now"/><path class="home kaso now"/></svg><div class="home-ends" id="growth-ends" aria-hidden="true"></div>
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="home unknown"/><path class="home ruru"/><path class="home kaso"/></svg><div class="home-ends" id="growth-ends" aria-hidden="true"></div>
                     <i class="growth-guide" aria-hidden="true"></i><b class="growth-now" aria-hidden="true"><span></span></b>
                   </div>
                   <div class="growth-labels" id="growth-labels" aria-hidden="true"></div>
@@ -229,12 +230,12 @@
               </div>
             </figure>
             <figure>
-              <figcaption>時間ごとの参加人数</figcaption>
+              <figcaption id="people-caption">時間ごとの参加人数</figcaption>
               <div class="chart">
                 <div class="scale" id="people-scale" aria-hidden="true"></div>
                 <div class="chart-scroll"><div class="chart-track">
                   <div class="hours" id="people-hours" role="group" aria-label="60分ごとの参加人数。左右キーで移動"></div>
-                  <div class="home-lines" id="home-lines" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="home unknown"/><path class="home ruru"/><path class="home kaso"/><path class="home unknown now"/><path class="home ruru now"/><path class="home kaso now"/></svg></div>
+                  <div class="home-lines" id="home-lines" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="home unknown"/><path class="home ruru"/><path class="home kaso"/></svg></div>
                   <div class="chart-labels" id="people-labels" aria-hidden="true"></div>
                 </div></div>
               </div>

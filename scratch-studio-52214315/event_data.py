@@ -15,7 +15,7 @@ class Event:
     end: datetime
     tentative: bool
     ranked: bool = True  # False: per-user counts are stored, but never served by the site or its API
-    homes: bool = False  # True: head counts are also split by home studio (るる雑 / 過疎スタ / unknown)
+    homes: bool = False  # True: head counts are also split by home studio (るる雑 / 過疎スタ / both / unknown)
 
 
 def schedule(key, studio, start, end, tentative=False, ranked=True, homes=False):

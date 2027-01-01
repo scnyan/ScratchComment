@@ -386,35 +386,39 @@ function paintTotals(day, hidden, start, end) {
 
 const HOMES = [["ruru", "るる雑"], ["kaso", "過疎スタ"], ["unknown", "不明"]];
 
-// One line per home studio. The hour in progress is still filling up, so its last stretch is dashed.
-function paintHomeLines(plot, series, top, xs, live) {
+// People at home in both studios are counted on both sides, as the note under the bar says
+const bySide = ([ruru, kaso, both, unknown]) => [ruru + both, kaso + both, unknown];
+
+// One line per home studio
+function paintHomeLines(plot, series, top, xs) {
     for (const [index, [name]] of HOMES.entries()) {
         const points = series[index].map((value, at) => xs[at].toFixed(3) + " " + (100 - 100 * value / top).toFixed(3));
-        const solid = live ? points.slice(0, -1) : points, rest = live ? points.slice(-2) : [];
-        plot.querySelector("path." + name + ":not(.now)").setAttribute("d", solid.length > 1 ? "M" + solid.join("L") : "");
-        plot.querySelector("path." + name + ".now").setAttribute("d", rest.length > 1 ? "M" + rest.join("L") : "");
+        plot.querySelector("path." + name).setAttribute("d", points.length > 1 ? "M" + points.join("L") : "");
     }
 }
 
 function paintHomes(people, hour, passed, count) {
-    const {hours, joined} = people.homes, slots = joined.length;
+    const hours = people.sides.hours.map(bySide), quarters = people.sides.quarters.map(bySide), joined = people.sides.joined.map(bySide), slots = joined.length;
+    const apart = [0, 1, 2, 3].map(group => people.sides.joined.reduce((sum, groups) => sum + groups[group], 0));
     const sums = HOMES.map((_, side) => running(joined.map(group => group[side])));
     const totals = sums.map(values => values.at(-1));
     const current = Math.min(count - 1, Math.floor(passed * count));
-    for (const side of [0, 1, 2]) {
+    for (const side of HOMES.keys()) {
         const amount = document.createElement("small");
         amount.textContent = "人";
         $("home-" + side).replaceChildren(number(totals[side]), amount);
         $("home-recent-" + side).textContent = passed < 1 ? Number(hourLabel(current).slice(0, 2)) + "時台 " + number(hours[current][side]) + "人"
             : "最多の時間 " + number(Math.max(...hours.map(group => group[side]))) + "人";
-        $("home-share").children[side].style.flexGrow = totals[side];
     }
+    for (const [at, group] of [0, 2, 1, 3].entries()) $("home-share").children[at].style.flexGrow = apart[group];
+    $("home-both").hidden = !apart[2];
+    $("home-both").textContent = "両方によく書いていた" + number(apart[2]) + "人は、るる雑民と過疎スタ民のどちらにも数えています。そのため、足すと全体の" + number(people.total) + "人より多くなります。";
     $("home-share").setAttribute("aria-label", HOMES.map(([, name], side) => name + number(totals[side]) + "人").join("、"));
 
     const plot = $("growth"), top = peopleScale($("growth-scale"), plot, Math.max(...totals));
     const seen = Math.min(slots, Math.ceil(passed * slots));
     const xs = [0, ...Array.from({length: seen}, (_, index) => 100 * Math.min((index + 1) / slots, passed))];
-    paintHomeLines(plot, sums.map(values => [0, ...values.slice(0, seen)]), top, xs, false);
+    paintHomeLines(plot, sums.map(values => [0, ...values.slice(0, seen)]), top, xs);
     plot.style.setProperty("--from", 100 * hour / count + "%");
     plot.style.setProperty("--wide", 100 / count + "%");
     plot.setAttribute("aria-label", "合計参加人数の推移。現在、" + $("home-share").getAttribute("aria-label"));
@@ -431,13 +435,13 @@ function paintHomes(people, hour, passed, count) {
         return node;
     }));
 
-    const limit = peopleScale($("people-scale"), $("people-hours"), Math.max(...hours.flat()));
-    const begun = passed < 1 ? current + 1 : count;
-    paintHomeLines($("home-lines"), HOMES.map((_, side) => hours.slice(0, begun).map(group => group[side])), limit,
-        Array.from({length: begun}, (_, index) => 100 * (index + .5) / count), passed < 1);
+    const limit = peopleScale($("people-scale"), $("people-hours"), Math.max(...quarters.flat()));
+    const begun = passed < 1 ? current + 1 : count, filled = Math.floor(passed * slots);   // whole quarters only
+    paintHomeLines($("home-lines"), HOMES.map((_, side) => quarters.slice(0, filled).map(group => group[side])), limit,
+        Array.from({length: filled}, (_, index) => 100 * (index + .5) / slots));
     for (const [index, {bar, cells}] of peopleBars.entries()) {
         const future = index >= begun;
-        for (const side of [0, 1, 2]) cells[side].textContent = future ? "–" : number(hours[index][side]);
+        for (const side of HOMES.keys()) cells[side].textContent = future ? "–" : number(hours[index][side]);
         if (!future) bar.setAttribute("aria-label", rangeLabel(index) + "、" + HOMES.map(([, name], side) => name + number(hours[index][side]) + "人").join("、"));
     }
 }
@@ -455,9 +459,10 @@ function paintPeople(day, hidden, start, end) {
     if (signature === peopleSignature) return;
     peopleSignature = signature;
 
-    const split = Boolean(people.homes);
+    const split = Boolean(people.sides);
     $("people").classList.toggle("split", split);
     $("homes").hidden = !split;
+    $("people-caption").textContent = split ? "15分ごとの参加人数" : "時間ごとの参加人数";
     const sums = running(people.joined);
     paintGrowth($("growth"), $("growth-scale"), sums, people.total, "人", "合計参加人数", passed, hour, count);
 
@@ -490,13 +495,13 @@ function paintPeople(day, hidden, start, end) {
         const groups = HOMES.map(([name, label], side) => {
             const node = document.createElement("span"), amount = document.createElement("strong");
             node.className = "home-part " + name;
-            amount.textContent = number(people.homes.hours[hour][side]);
+            amount.textContent = number(bySide(people.sides.hours[hour])[side]);
             node.append(label, amount, "人");
             return node;
         });
         const whole = document.createElement("span");
         whole.className = "home-whole";
-        whole.textContent = "全体 " + number(people.hours[hour]) + "人（うち初参加 " + number(fresh[hour]) + "人）";
+        whole.textContent = "1時間の全体 " + number(people.hours[hour]) + "人（うち初参加 " + number(fresh[hour]) + "人）";
         $("people-detail").replaceChildren(title, ...groups, whole);
         return;
     }

@@ -272,7 +272,8 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     frontend_only = os.environ.get("AKUMA_FRONTEND_ONLY") == "1"
-    with ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler) as server:
+    with ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler,
+                             bind_and_activate=False) as server:
         server.frontend_only = frontend_only
         server.files = {}
         for route, (path, mime) in FILES.items():
@@ -290,6 +291,13 @@ if __name__ == "__main__":
                             for key, event in EVENTS.items()}
             for feed in server.feeds.values():
                 feed.start()
+            # Render keeps the previous copy on the air until this one opens its port,
+            # so the count never stands still while the evening is read again
+            deadline = time.monotonic() + 600
+            while not server.feeds["main"].settled() and time.monotonic() < deadline:
+                time.sleep(1)
             thumbnail.start(server.feeds["main"])
+        server.server_bind()
+        server.server_activate()
         print(f"Akumagattai listening on {server.server_port}", flush=True)
         server.serve_forever()
